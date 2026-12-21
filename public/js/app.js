@@ -1,0 +1,235 @@
+/* Router Utama, Navigasi Pintar + Overflow Menu, dan Registrasi PWA */
+
+import { icon } from './icons.js';
+import { esc, formatWaLink, showToast } from './utils.js';
+import { state, subscribe, getCartCount, getStoreInfo } from './store.js';
+import { apiCached, isApiConfigured } from './api.js';
+import { renderHomePage, renderMenuPage, renderTrackPage } from './storefront.js';
+import { openCartDrawer, renderCheckoutPage } from './checkout.js';
+import { renderCustomCakePage } from './custom-cake.js';
+import { renderAdminPage } from './admin.js';
+
+var deferredInstallPrompt = null;
+
+function initChromeIcons() {
+  document.getElementById('cart-icon-slot').innerHTML = icon('cart', 19);
+  document.getElementById('nav-cta-arrow').innerHTML = icon('arrowRight', 15);
+  document.getElementById('btn-overflow-menu').innerHTML = icon('menu', 19);
+  document.getElementById('btn-install-pwa').innerHTML = icon('phone', 18);
+  updateCartBadge();
+  updateStoreBranding();
+}
+
+function updateCartBadge() {
+  var count = getCartCount();
+  var badge = document.getElementById('nav-cart-badge');
+  if (!badge) return;
+  badge.textContent = String(count);
+  badge.classList.toggle('hidden', count <= 0);
+}
+
+function updateStoreBranding() {
+  var store = getStoreInfo();
+  var hName = document.getElementById('header-store-name');
+  var hTag = document.getElementById('header-store-tagline');
+  var fName = document.getElementById('footer-store-name');
+  var fTag = document.getElementById('footer-store-tagline');
+  var fContact = document.getElementById('footer-contact-text');
+  var fSocial = document.getElementById('footer-socials');
+
+  if (hName) hName.textContent = store.namaToko;
+  if (hTag) hTag.textContent = store.tagline;
+  if (fName) fName.textContent = store.namaToko;
+  if (fTag) fTag.textContent = store.tagline;
+  if (fContact) fContact.textContent = 'IG: ' + store.instagram + ' • WA: ' + store.noWA;
+
+  if (fSocial) {
+    var igHandle = String(store.instagram || '').replace(/^@/, '');
+    var html = '';
+    html += '<a class="icon-btn" href="https://instagram.com/' + esc(igHandle) + '" target="_blank" rel="noopener" aria-label="Instagram">' + icon('instagram', 18) + '</a>';
+    html += '<a class="icon-btn" href="' + esc(formatWaLink(store.noWA, 'Halo ' + store.namaToko + ', saya ingin bertanya seputar menu kue.')) + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + icon('whatsapp', 18) + '</a>';
+    fSocial.innerHTML = html;
+  }
+}
+
+function renderOverflowMenu() {
+  var menu = document.getElementById('overflow-menu');
+  if (!menu) return;
+  var r = state.route;
+  var html = '';
+  html += buildOverflowBtn('home', 'store', 'Beranda', r === 'home');
+  html += buildOverflowBtn('menu', 'cake', 'Katalog Menu', r === 'menu');
+  html += buildOverflowBtn('custom', 'sparkles', 'Request Custom Cake', r === 'custom');
+  html += buildOverflowBtn('track', 'receipt', 'Lacak Pesanan & Struk', r === 'track');
+  html += '<div class="overflow-divider"></div>';
+  html += buildOverflowBtn('admin', 'shield', 'Panel Admin Toko', r === 'admin');
+  menu.innerHTML = html;
+
+  var items = menu.querySelectorAll('[data-ov-nav]');
+  for (var i = 0; i < items.length; i++) {
+    items[i].addEventListener('click', function (ev) {
+      var target = ev.currentTarget.getAttribute('data-ov-nav');
+      menu.classList.add('hidden');
+      navigate(target);
+    });
+  }
+}
+
+function buildOverflowBtn(routeKey, ico, label, isActive) {
+  return '<button type="button" class="overflow-item' + (isActive ? ' active' : '') + '" data-ov-nav="' + routeKey + '">' + icon(ico, 17) + ' ' + esc(label) + '</button>';
+}
+
+function updateActiveNav(route) {
+  var links = document.querySelectorAll('.nav-links [data-nav]');
+  for (var i = 0; i < links.length; i++) {
+    links[i].classList.toggle('active', links[i].getAttribute('data-nav') === route);
+  }
+  renderOverflowMenu();
+}
+
+export function navigate(route, params) {
+  var validRoutes = ['home', 'menu', 'custom', 'track', 'checkout', 'admin'];
+  var target = validRoutes.indexOf(route) !== -1 ? route : 'home';
+  state.route = target;
+
+  var hash = target === 'home' ? '#/' : ('#/' + target);
+  if (window.location.hash !== hash) {
+    window.history.pushState(null, '', hash);
+  }
+
+  updateActiveNav(target);
+  renderCurrentView(params);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderCurrentView(params) {
+  var main = document.getElementById('app-main');
+  if (!main) return;
+
+  if (state.route === 'home') {
+    renderHomePage(main, navigate);
+  } else if (state.route === 'menu') {
+    renderMenuPage(main, navigate);
+  } else if (state.route === 'custom') {
+    renderCustomCakePage(main, navigate);
+  } else if (state.route === 'track') {
+    renderTrackPage(main, params);
+  } else if (state.route === 'checkout') {
+    renderCheckoutPage(main, navigate);
+  } else if (state.route === 'admin') {
+    renderAdminPage(main, navigate, function () {
+      loadStorefrontInit(true);
+    });
+  }
+}
+
+async function loadStorefrontInit(forceRefresh) {
+  var banner = document.getElementById('config-banner');
+  if (!isApiConfigured()) {
+    if (banner) banner.classList.remove('hidden');
+    state.initialized = true;
+    renderCurrentView();
+    return;
+  }
+  if (banner) banner.classList.add('hidden');
+
+  try {
+    var data = await apiCached('init', 'getStorefrontInit', {}, forceRefresh);
+    state.settings = data.settings || {};
+    state.featuredProducts = data.featuredProducts || [];
+    state.categories = data.categories || [];
+    state.testimonials = data.testimonials || [];
+    state.zones = data.zones || [];
+    state.customRefs = data.customRefs || { Ukuran: [], Rasa: [], Isian: [] };
+    state.initialized = true;
+    updateStoreBranding();
+    if (state.route === 'home' || state.route === 'custom' || state.route === 'checkout') {
+      renderCurrentView();
+    }
+  } catch (err) {
+    state.initialized = true;
+    showToast('Koneksi backend: ' + err.message, 'error');
+    renderCurrentView();
+  }
+}
+
+function parseRouteFromHash() {
+  var raw = String(window.location.hash || '#/').replace(/^#\/?/, '').split('?')[0];
+  return raw || 'home';
+}
+
+function registerPwa() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(function () {
+      // Abaikan pada mode file://
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', function (ev) {
+    ev.preventDefault();
+    deferredInstallPrompt = ev;
+    var btn = document.getElementById('btn-install-pwa');
+    if (btn) btn.style.display = 'inline-flex';
+  });
+
+  var installBtn = document.getElementById('btn-install-pwa');
+  if (installBtn) {
+    installBtn.addEventListener('click', async function () {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installBtn.style.display = 'none';
+    });
+  }
+}
+
+function bootstrap() {
+  initChromeIcons();
+  subscribe(function (evt) {
+    if (evt === 'cart') updateCartBadge();
+  });
+
+  // Delegasi klik navigasi header & footer
+  document.addEventListener('click', function (ev) {
+    var navEl = ev.target.closest('[data-nav]');
+    if (navEl) {
+      ev.preventDefault();
+      navigate(navEl.getAttribute('data-nav'));
+      return;
+    }
+
+    var menu = document.getElementById('overflow-menu');
+    var menuBtn = document.getElementById('btn-overflow-menu');
+    if (menu && !menu.classList.contains('hidden')) {
+      if (!menu.contains(ev.target) && (!menuBtn || !menuBtn.contains(ev.target))) {
+        menu.classList.add('hidden');
+      }
+    }
+  });
+
+  document.getElementById('btn-open-cart').addEventListener('click', function () {
+    openCartDrawer(navigate);
+  });
+
+  document.getElementById('btn-overflow-menu').addEventListener('click', function () {
+    var menu = document.getElementById('overflow-menu');
+    if (!menu) return;
+    renderOverflowMenu();
+    menu.classList.toggle('hidden');
+  });
+
+  window.addEventListener('popstate', function () {
+    state.route = parseRouteFromHash();
+    updateActiveNav(state.route);
+    renderCurrentView();
+  });
+
+  state.route = parseRouteFromHash();
+  updateActiveNav(state.route);
+  renderCurrentView();
+  loadStorefrontInit(false);
+  registerPwa();
+}
+
+bootstrap();
