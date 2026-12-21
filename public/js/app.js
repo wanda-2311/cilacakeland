@@ -16,6 +16,7 @@ function initChromeIcons() {
   document.getElementById('nav-cta-arrow').innerHTML = icon('arrowRight', 15);
   document.getElementById('btn-overflow-menu').innerHTML = icon('menu', 19);
   document.getElementById('btn-install-pwa').innerHTML = icon('phone', 18);
+  renderBottomDock();
   updateCartBadge();
   updateStoreBranding();
 }
@@ -23,9 +24,15 @@ function initChromeIcons() {
 function updateCartBadge() {
   var count = getCartCount();
   var badge = document.getElementById('nav-cart-badge');
-  if (!badge) return;
-  badge.textContent = String(count);
-  badge.classList.toggle('hidden', count <= 0);
+  if (badge) {
+    badge.textContent = String(count);
+    badge.classList.toggle('hidden', count <= 0);
+  }
+  var dockBadge = document.getElementById('dock-cart-badge');
+  if (dockBadge) {
+    dockBadge.textContent = String(count);
+    dockBadge.classList.toggle('hidden', count <= 0);
+  }
 }
 
 function updateStoreBranding() {
@@ -79,12 +86,50 @@ function buildOverflowBtn(routeKey, ico, label, isActive) {
   return '<button type="button" class="overflow-item' + (isActive ? ' active' : '') + '" data-ov-nav="' + routeKey + '">' + icon(ico, 17) + ' ' + esc(label) + '</button>';
 }
 
+function renderBottomDock() {
+  var dock = document.getElementById('mobile-bottom-dock');
+  if (!dock) return;
+  var r = state.route;
+  var count = getCartCount();
+  var html = '';
+  html += buildDockBtn('home', 'store', 'Beranda', r === 'home');
+  html += buildDockBtn('menu', 'cake', 'Menu', r === 'menu');
+  html += buildDockBtn('custom', 'sparkles', 'Custom', r === 'custom');
+  html += buildDockBtn('track', 'receipt', 'Lacak', r === 'track');
+  html += '<button type="button" class="dock-item' + (r === 'checkout' ? ' active' : '') + '" id="dock-btn-cart" aria-label="Keranjang">';
+  html += '<span class="dock-icon">' + icon('cart', 19) + '<span class="dock-badge' + (count <= 0 ? ' hidden' : '') + '" id="dock-cart-badge">' + count + '</span></span>';
+  html += '<span class="dock-label">Keranjang</span>';
+  html += '</button>';
+  dock.innerHTML = html;
+
+  var navBtns = dock.querySelectorAll('[data-dock-nav]');
+  for (var i = 0; i < navBtns.length; i++) {
+    navBtns[i].addEventListener('click', function (ev) {
+      navigate(ev.currentTarget.getAttribute('data-dock-nav'));
+    });
+  }
+  var cartBtn = document.getElementById('dock-btn-cart');
+  if (cartBtn) {
+    cartBtn.addEventListener('click', function () {
+      openCartDrawer(navigate);
+    });
+  }
+}
+
+function buildDockBtn(routeKey, ico, label, isActive) {
+  return '<button type="button" class="dock-item' + (isActive ? ' active' : '') + '" data-dock-nav="' + routeKey + '">' +
+    '<span class="dock-icon">' + icon(ico, 19) + '</span>' +
+    '<span class="dock-label">' + esc(label) + '</span>' +
+    '</button>';
+}
+
 function updateActiveNav(route) {
   var links = document.querySelectorAll('.nav-links [data-nav]');
   for (var i = 0; i < links.length; i++) {
     links[i].classList.toggle('active', links[i].getAttribute('data-nav') === route);
   }
   renderOverflowMenu();
+  renderBottomDock();
 }
 
 export function navigate(route, params) {

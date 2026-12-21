@@ -359,3 +359,4 @@ d:\Cila cakeland\
 ## Log Pembaruan Resmi
 - **v1.0.0 (2026-12-21):** Penyusunan Blueprint Awal (`prd.md`) & implementasi penuh PWA Cila Cakeland (Vercel Frontend + Google Apps Script Backend + Google Sheets & Drive).
 - **v1.0.1 (2026-12-21):** Perbaikan layout Flexbox scroll pada seluruh modal form Admin (`.dialog-modal > form` di `public/css/receipt.css`), peningkatan UX area upload foto produk ke Google Drive di `public/js/admin.js`, dan pembaruan cache Service Worker ke `cila-cakeland-v2`.
+- **v1.0.2 (2026-12-21):** Penambahan **Mobile Bottom Dock** floating 5 tombol (`Beranda`, `Menu`, `Custom`, `Lacak`, `Keranjang` + badge jumlah real-time) khusus layar `<= 860px` dengan safe-area inset & penyesuaian posisi footer/toast (`public/index.html`, `public/css/main.css`, `public/js/app.js`, cache `cila-cakeland-v3`).
