@@ -35,6 +35,7 @@
   padding: 16px 20px;
   border-bottom: 1px solid var(--pink-100);
   background: var(--white);
+  flex-shrink: 0;
 }
 
 .receipt-modal-title {
@@ -308,10 +309,20 @@
   animation: fadeSlideDown 0.2s ease;
 }
 
+.dialog-modal > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .dialog-body {
   padding: 20px 22px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   flex: 1;
+  min-height: 0;
 }
 
 .dialog-foot {
@@ -321,6 +332,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 /* --- ATURAN CETAK STRUK (@media print) --- */

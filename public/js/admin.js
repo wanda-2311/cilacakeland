@@ -303,7 +303,12 @@ function openProductModal(product, onSaved) {
   html += '<div class="form-group"><label class="form-label">Status</label><select id="pm-status" class="form-select"><option value="Aktif"' + (p.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option value="Nonaktif"' + (p.status === 'Nonaktif' ? ' selected' : '') + '>Nonaktif</option></select></div>';
   html += '<div class="form-group" style="justify-content:center;"><label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;cursor:pointer;margin-top:20px;"><input type="checkbox" id="pm-unggulan"' + (p.unggulan ? ' checked' : '') + '> Tampilkan di Home Page</label></div>';
   html += '<div class="form-group full"><label class="form-label">Deskripsi Singkat</label><textarea id="pm-desc" class="form-textarea">' + esc(p.deskripsi) + '</textarea></div>';
-  html += '<div class="form-group full"><label class="form-label">Foto Produk (Upload ke Google Drive)</label><input type="file" id="pm-file" accept="image/*" class="form-input"><img id="pm-preview" class="upload-preview' + (p.fotoUrl ? '' : ' hidden') + '" src="' + esc(p.fotoUrl || '') + '" alt="Preview Foto"></div>';
+  html += '<div class="form-group full">';
+  html += '<label class="form-label" for="pm-file">Foto Produk (Otomatis Disimpan ke Google Drive)</label>';
+  html += '<label class="upload-drop" for="pm-file">' + icon('upload', 20) + '<span style="font-size:13px;font-weight:700;color:var(--cocoa-900);">' + (p.fotoUrl ? 'Klik untuk Ganti Foto Produk' : 'Klik untuk Pilih Foto Produk') + '</span><span class="form-hint" id="pm-file-status">Format JPG/PNG/WebP — otomatis dikompres &amp; disimpan ke folder Google Drive</span></label>';
+  html += '<input type="file" id="pm-file" accept="image/*" class="sr-only">';
+  html += '<img id="pm-preview" class="upload-preview' + (p.fotoUrl ? '' : ' hidden') + '" src="' + esc(p.fotoUrl || '') + '" alt="Preview Foto">';
+  html += '</div>';
   html += '</div></div>';
   html += '<div class="dialog-foot"><button type="button" class="btn btn-outline btn-sm" id="btn-cancel-pmod">Batal</button><button type="submit" class="btn btn-cocoa btn-sm" id="btn-save-pmod">' + icon('check', 15) + ' Simpan Produk</button></div>';
   html += '</form></div></div>';
@@ -313,16 +318,24 @@ function openProductModal(product, onSaved) {
   var closeFn = function () { root.innerHTML = ''; };
   document.getElementById('btn-close-pmod').addEventListener('click', closeFn);
   document.getElementById('btn-cancel-pmod').addEventListener('click', closeFn);
+  document.getElementById('prod-modal-bg').addEventListener('click', function (ev) {
+    if (ev.target.id === 'prod-modal-bg') closeFn();
+  });
 
   document.getElementById('pm-file').addEventListener('change', async function (ev) {
     var f = ev.target.files[0];
     if (!f) return;
+    var statusEl = document.getElementById('pm-file-status');
+    if (statusEl) statusEl.textContent = 'Mengompres foto sebelum unggah ke Google Drive...';
     try {
       fotoBase64 = await compressImageFile(f, 900, 0.8);
       var prev = document.getElementById('pm-preview');
       prev.src = fotoBase64;
       prev.classList.remove('hidden');
+      if (statusEl) statusEl.textContent = 'Foto baru siap disimpan ke Google Drive (' + f.name + ').';
+      showToast('Foto produk siap disimpan ke Google Drive.', 'success');
     } catch (err) {
+      if (statusEl) statusEl.textContent = 'Gagal memproses foto: ' + err.message;
       showToast(err.message, 'error');
     }
   });

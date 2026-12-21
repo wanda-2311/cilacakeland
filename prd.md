@@ -357,4 +357,5 @@ d:\Cila cakeland\
 - **Query & Caching:** Search, filter, dan pagination berjalan di backend GAS; frontend menerapkan *In-Memory Caching* per modul + invalidasi otomatis saat mutasi.
 
 ## Log Pembaruan Resmi
-- **v1.0.0 (2026-12-21):** Penyusunan Blueprint Awal (`prd.md`) untuk PWA Cila Cakeland (Vercel Frontend + Google Apps Script Backend + Google Sheets & Drive).
+- **v1.0.0 (2026-12-21):** Penyusunan Blueprint Awal (`prd.md`) & implementasi penuh PWA Cila Cakeland (Vercel Frontend + Google Apps Script Backend + Google Sheets & Drive).
+- **v1.0.1 (2026-12-21):** Perbaikan layout Flexbox scroll pada seluruh modal form Admin (`.dialog-modal > form` di `public/css/receipt.css`), peningkatan UX area upload foto produk ke Google Drive di `public/js/admin.js`, dan pembaruan cache Service Worker ke `cila-cakeland-v2`.
