@@ -514,7 +514,8 @@ async function runOrderTrack(query) {
       html += '</div></div>';
 
       html += '<div style="font-size:13.5px;color:var(--cocoa-700);margin-bottom:12px;">';
-      html += '<div><strong>Spesifikasi:</strong> ' + esc(co.ukuranKue) + ' &bull; ' + esc(co.rasaBase) + ' &bull; ' + esc(co.isianKrim) + '</div>';
+      var extraIsian = (co.isianKrim && co.isianKrim !== '-') ? (' &bull; ' + esc(co.isianKrim)) : '';
+      html += '<div><strong>Spesifikasi:</strong> ' + esc(co.ukuranKue) + ' &bull; ' + esc(co.rasaBase) + extraIsian + '</div>';
       html += '<div><strong>Tema &amp; Tulisan:</strong> ' + esc(co.temaTulisan) + '</div>';
       if (co.catatanAdmin) {
         html += '<div class="notice-box" style="margin-top:8px;"><strong>Catatan Admin:</strong> ' + esc(co.catatanAdmin) + '</div>';

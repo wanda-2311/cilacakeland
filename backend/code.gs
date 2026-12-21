@@ -551,7 +551,7 @@ function createCustomOrder_(payload) {
   var noWA = normalizePhone_(payload.noWA);
   var ukuran = String(payload.ukuranKue || '').trim();
   var rasa = String(payload.rasaBase || '').trim();
-  var isian = String(payload.isianKrim || '').trim();
+  var isian = String(payload.isianKrim || '-').trim() || '-';
   var tema = String(payload.temaTulisan || '').trim();
   var jadwal = String(payload.jadwalDibutuhkan || '').trim();
   var metodeKirim = String(payload.metodePengiriman || 'Pick Up').trim();
@@ -561,7 +561,7 @@ function createCustomOrder_(payload) {
 
   if (!nama) throw new Error('Nama pelanggan wajib diisi.');
   if (!noWA || noWA.length < 9) throw new Error('Nomor WhatsApp tidak valid.');
-  if (!ukuran || !rasa || !isian) throw new Error('Ukuran, rasa kue, dan isian wajib dipilih.');
+  if (!ukuran || !rasa) throw new Error('Ukuran dan rasa kue wajib dipilih.');
   if (!tema) throw new Error('Detail tema atau tulisan di kue wajib diisi.');
   if (!jadwal) throw new Error('Tanggal & jam dibutuhkan wajib diisi.');
   if (metodeKirim === 'Delivery' && (!zonaId || !alamat)) {

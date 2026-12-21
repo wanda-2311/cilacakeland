@@ -606,8 +606,10 @@ async function loadAdminCustomList(forceRefresh) {
     for (var i = 0; i < items.length; i++) {
       var c = items[i];
       var finalVal = Number(c.hargaFinalAdmin) > 0 ? formatRupiah(c.hargaFinalAdmin) : 'Belum ditetapkan';
+      var isianText = (c.isianKrim && c.isianKrim !== '-') ? (', ' + c.isianKrim) : '';
+      var isianRowHtml = (c.isianKrim && c.isianKrim !== '-') ? ('<span class="cell-sub">' + esc(c.isianKrim) + '</span>') : '';
       var waMsg = 'Halo Kak ' + c.namaPelanggan + ', terkait *Request Custom Cake* ' + c.customId + ' di Cila Cakeland:\n' +
-        '• Spesifikasi: ' + c.ukuranKue + ', ' + c.rasaBase + ', ' + c.isianKrim + '\n' +
+        '• Spesifikasi: ' + c.ukuranKue + ', ' + c.rasaBase + isianText + '\n' +
         '• Harga Final: *' + (Number(c.hargaFinalAdmin) > 0 ? formatRupiah(c.hargaFinalAdmin) : formatRupiah(c.estimasiHargaDasar)) + '*\n' +
         (c.catatanAdmin ? ('• Catatan: ' + c.catatanAdmin + '\n') : '') +
         'Silakan konfirmasi jika setuju agar segera kami proses ya Kak!';
@@ -615,7 +617,7 @@ async function loadAdminCustomList(forceRefresh) {
       h += '<tr>';
       h += '<td><div class="cell-mono">' + esc(c.customId) + '</div>' + (c.noStruk ? ('<span class="cell-mono cell-sub">' + esc(c.noStruk) + '</span>') : '') + '<span class="cell-sub">Tgl butuh: ' + esc(c.jadwalDibutuhkan) + '</span></td>';
       h += '<td><div style="font-weight:700;">' + esc(c.namaPelanggan) + '</div><span class="cell-sub">' + esc(c.noWA) + ' &bull; ' + esc(c.metodePengiriman) + '</span></td>';
-      h += '<td><div><strong>' + esc(c.ukuranKue) + '</strong> &bull; ' + esc(c.rasaBase) + '</div><span class="cell-sub">' + esc(c.isianKrim) + '</span><span class="cell-sub">Tema: ' + esc(c.temaTulisan) + '</span>';
+      h += '<td><div><strong>' + esc(c.ukuranKue) + '</strong> &bull; ' + esc(c.rasaBase) + '</div>' + isianRowHtml + '<span class="cell-sub">Tema: ' + esc(c.temaTulisan) + '</span>';
       if (c.fotoReferensiUrl) {
         h += '<div style="margin-top:4px;"><a href="' + esc(c.fotoReferensiUrl) + '" target="_blank" rel="noopener" style="color:var(--pink-600);font-weight:700;font-size:12px;">Lihat Foto Referensi</a></div>';
       }
@@ -670,7 +672,8 @@ function openCustomUpdateModal(c, onSaved) {
   html += '<form id="cst-mod-form"><div class="dialog-body">';
   html += '<div class="notice-box" style="margin-bottom:14px;">';
   html += '<strong>' + esc(c.namaPelanggan) + '</strong> (' + esc(c.noWA) + ')<br>';
-  html += '<strong>Spesifikasi:</strong> ' + esc(c.ukuranKue) + ' • ' + esc(c.rasaBase) + ' • ' + esc(c.isianKrim) + '<br>';
+  var modalIsian = (c.isianKrim && c.isianKrim !== '-') ? (' • ' + esc(c.isianKrim)) : '';
+  html += '<strong>Spesifikasi:</strong> ' + esc(c.ukuranKue) + ' • ' + esc(c.rasaBase) + modalIsian + '<br>';
   html += '<strong>Tema/Tulisan:</strong> ' + esc(c.temaTulisan) + '<br>';
   html += '<strong>Estimasi Harga Dasar (termasuk ongkir ' + esc(formatRupiah(c.ongkir)) + '):</strong> ' + esc(formatRupiah(c.estimasiHargaDasar));
   html += '</div>';
@@ -888,6 +891,7 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tipe</th><th>Nama Pilihan</th><th>Harga Dasar / Tambahan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
     for (var r = 0; r < refs.length; r++) {
       var rf = refs[r];
+      if (rf.tipe === 'Isian') continue;
       h += '<tr><td><span class="badge badge-pink">' + esc(rf.tipe) + '</span></td><td style="font-weight:700;">' + esc(rf.nama) + '</td><td>' + esc(formatRupiah(rf.harga)) + '</td>';
       h += '<td><span class="badge ' + statusBadgeClass(rf.status) + '">' + esc(rf.status) + '</span></td>';
       h += '<td><div class="action-btns"><button type="button" class="mini-btn" data-edit-ref="' + r + '">Edit</button><button type="button" class="mini-btn danger" data-del-ref="' + esc(rf.id) + '">Hapus</button></div></td></tr>';
@@ -1068,7 +1072,7 @@ function openCustomRefModal(item, onSaved) {
   h += '<div class="receipt-modal-head"><span class="receipt-modal-title">' + (r.id ? 'Edit Pilihan Custom' : 'Tambah Pilihan Custom') + '</span><button type="button" class="modal-close-btn" id="btn-close-rm">' + icon('close', 20) + '</button></div>';
   h += '<form id="rm-form"><div class="dialog-body">';
   h += '<div class="form-grid">';
-  h += '<div class="form-group"><label class="form-label">Tipe</label><select id="rm-tipe" class="form-select"><option value="Ukuran"' + (r.tipe === 'Ukuran' ? ' selected' : '') + '>Ukuran</option><option value="Rasa"' + (r.tipe === 'Rasa' ? ' selected' : '') + '>Rasa</option><option value="Isian"' + (r.tipe === 'Isian' ? ' selected' : '') + '>Isian</option></select></div>';
+  h += '<div class="form-group"><label class="form-label">Tipe</label><select id="rm-tipe" class="form-select"><option value="Ukuran"' + (r.tipe === 'Ukuran' ? ' selected' : '') + '>Ukuran</option><option value="Rasa"' + (r.tipe === 'Rasa' ? ' selected' : '') + '>Rasa</option></select></div>';
   h += '<div class="form-group"><label class="form-label">Harga (Rp)</label><input type="number" id="rm-harga" class="form-input" value="' + esc(r.harga) + '" min="0"></div>';
   h += '<div class="form-group full"><label class="form-label">Nama Pilihan *</label><input type="text" id="rm-nama" class="form-input" value="' + esc(r.nama) + '" required></div>';
   h += '<div class="form-group full"><label class="form-label">Status</label><select id="rm-status" class="form-select"><option value="Aktif"' + (r.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option value="Nonaktif"' + (r.status === 'Nonaktif' ? ' selected' : '') + '>Nonaktif</option></select></div>';

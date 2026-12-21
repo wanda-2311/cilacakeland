@@ -57,8 +57,7 @@ export function renderCustomCakePage(container, navigate) {
   html += '<h2 class="card-title">1. Spesifikasi Kue Impian</h2>';
   html += '<div class="form-grid">';
   html += '<div class="form-group full"><label class="form-label" for="cst-ukuran">Ukuran / Diameter Kue *</label><select id="cst-ukuran" class="form-select" required>' + buildRefOptions(refs.Ukuran) + '</select></div>';
-  html += '<div class="form-group"><label class="form-label" for="cst-rasa">Rasa Base Cake *</label><select id="cst-rasa" class="form-select" required>' + buildRefOptions(refs.Rasa) + '</select></div>';
-  html += '<div class="form-group"><label class="form-label" for="cst-isian">Isian &amp; Krim *</label><select id="cst-isian" class="form-select" required>' + buildRefOptions(refs.Isian) + '</select></div>';
+  html += '<div class="form-group full"><label class="form-label" for="cst-rasa">Rasa Base Cake *</label><select id="cst-rasa" class="form-select" required>' + buildRefOptions(refs.Rasa) + '</select></div>';
   html += '<div class="form-group full"><label class="form-label" for="cst-tema">Tema Warna, Tulisan di Kue &amp; Detail Dekorasi *</label><textarea id="cst-tema" class="form-textarea" placeholder="Contoh: Tema pink coquette pakai pita, tulisan di kue: Happy 21st Alya, warna dominan pastel pink & putih." required></textarea></div>';
   html += '<div class="form-group full">';
   html += '<label class="form-label" for="cst-foto">Upload Foto Referensi Desain (Opsional)</label>';
@@ -103,7 +102,6 @@ export function renderCustomCakePage(container, navigate) {
   html += '<h2 class="card-title">Estimasi Harga Dasar</h2>';
   html += '<div class="summary-row"><span>Ukuran Kue</span><span id="est-ukuran">Rp 0</span></div>';
   html += '<div class="summary-row"><span>Rasa Base Cake</span><span id="est-rasa">Rp 0</span></div>';
-  html += '<div class="summary-row"><span>Isian &amp; Krim</span><span id="est-isian">Rp 0</span></div>';
   html += '<div class="summary-row"><span>Ongkir Delivery</span><span id="est-ongkir">Rp 0</span></div>';
   html += '<div class="summary-row total"><span>Estimasi Dasar</span><span id="est-total" style="color:var(--pink-600);">Rp 0</span></div>';
   html += '<div class="notice-box" style="margin:14px 0;"><strong>Catatan Penentuan Harga:</strong> Angka di atas adalah estimasi dasar berdasarkan ukuran &amp; rasa. Admin Cila Cakeland akan meninjau desain Anda dan mengonfirmasi <strong>Harga Final</strong> via WhatsApp sebelum kue diproses.</div>';
@@ -130,20 +128,18 @@ export function renderCustomCakePage(container, navigate) {
   function recalcEstimate() {
     var pUk = getSelectedPrice('cst-ukuran');
     var pRa = getSelectedPrice('cst-rasa');
-    var pIs = getSelectedPrice('cst-isian');
     var pOn = formState.metodePengiriman === 'Delivery' ? getSelectedPrice('cst-zona') : 0;
-    var total = pUk + pRa + pIs + pOn;
+    var total = pUk + pRa + pOn;
 
     document.getElementById('est-ukuran').textContent = formatRupiah(pUk);
     document.getElementById('est-rasa').textContent = formatRupiah(pRa);
-    document.getElementById('est-isian').textContent = formatRupiah(pIs);
     document.getElementById('est-ongkir').textContent = formatRupiah(pOn);
     document.getElementById('est-total').textContent = formatRupiah(total);
   }
 
   recalcEstimate();
 
-  ['cst-ukuran', 'cst-rasa', 'cst-isian', 'cst-zona'].forEach(function (id) {
+  ['cst-ukuran', 'cst-rasa', 'cst-zona'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.addEventListener('change', function (ev) {
       if (id === 'cst-zona') formState.zonaId = ev.target.value;
@@ -206,7 +202,7 @@ export function renderCustomCakePage(container, navigate) {
         noWA: document.getElementById('cst-wa').value.trim(),
         ukuranKue: document.getElementById('cst-ukuran').value,
         rasaBase: document.getElementById('cst-rasa').value,
-        isianKrim: document.getElementById('cst-isian').value,
+        isianKrim: '-',
         temaTulisan: document.getElementById('cst-tema').value.trim(),
         jadwalDibutuhkan: document.getElementById('cst-tgl').value + ' ' + document.getElementById('cst-jam').value,
         metodePengiriman: formState.metodePengiriman,
@@ -223,7 +219,7 @@ export function renderCustomCakePage(container, navigate) {
         'ID Request: ' + res.customId,
         'Nama: ' + res.namaPelanggan,
         'Ukuran: ' + res.ukuranKue,
-        'Rasa & Isian: ' + res.rasaBase + ' / ' + res.isianKrim,
+        'Rasa Base: ' + res.rasaBase,
         'Tema/Tulisan: ' + res.temaTulisan,
         'Jadwal: ' + res.jadwalDibutuhkan + ' (' + res.metodePengiriman + ')',
         'Estimasi Dasar: ' + formatRupiah(res.estimasiHargaDasar),

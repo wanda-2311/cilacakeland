@@ -30,7 +30,7 @@ export function normalizeReceiptData(order) {
           nama: itemLabel,
           qty: 1,
           harga: cakeSubtotal,
-          subdetail: order.isianKrim + ' • ' + order.temaTulisan
+          subdetail: (order.isianKrim && order.isianKrim !== '-') ? (order.isianKrim + ' • ' + order.temaTulisan) : order.temaTulisan
         }
       ],
       subtotal: cakeSubtotal,

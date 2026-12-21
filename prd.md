@@ -351,7 +351,7 @@ d:\Cila cakeland\
 - **Penomoran Otomatis (`LockService` + `MAX + 1`):** `ORD-YYYYMMDD-XXX`, `INV-YYYYMMDD-XXX`, `CST-YYYYMMDD-XXX`, `PRD-XXX`, `ZNA-XXX`, `TST-XXX`, `REF-XXX`.
 - **Subtotal Pesanan Reguler:** $\sum (\text{HargaProdukDariSheet} \times \text{Qty})$.
 - **Total Bayar Pesanan Reguler:** $\text{Subtotal} + \text{OngkirZona}$ (jika `Delivery`), atau $\text{Subtotal} + 0$ (jika `Pick Up`).
-- **Estimasi Harga Dasar Custom Cake:** $\text{HargaUkuran} + \text{HargaRasa} + \text{HargaIsian} + \text{OngkirZona}$ (diambil dinamis dari `HargaCustomRef` & `ZonaOngkir`).
+- **Estimasi Harga Dasar Custom Cake:** $\text{HargaUkuran} + \text{HargaRasa} + \text{OngkirZona}$ (diambil dinamis dari `HargaCustomRef` & `ZonaOngkir`; field `IsianKrim` tidak dipakai di form dan diisi default `'-'`).
 - **Harga Final Custom Cake:** Diisi/disesuaikan oleh Admin di kolom `HargaFinalAdmin`; jika `> 0`, struk menggunakan `HargaFinalAdmin`, selain itu merujuk `EstimasiHargaDasar`.
 - **Stok Produk:** Dikurangi otomatis saat pesanan masuk; dikembalikan otomatis saat status pesanan berubah menjadi `Dibatalkan`.
 - **Query & Caching:** Search, filter, dan pagination berjalan di backend GAS; frontend menerapkan *In-Memory Caching* per modul + invalidasi otomatis saat mutasi.
@@ -360,3 +360,4 @@ d:\Cila cakeland\
 - **v1.0.0 (2026-12-21):** Penyusunan Blueprint Awal (`prd.md`) & implementasi penuh PWA Cila Cakeland (Vercel Frontend + Google Apps Script Backend + Google Sheets & Drive).
 - **v1.0.1 (2026-12-21):** Perbaikan layout Flexbox scroll pada seluruh modal form Admin (`.dialog-modal > form` di `public/css/receipt.css`), peningkatan UX area upload foto produk ke Google Drive di `public/js/admin.js`, dan pembaruan cache Service Worker ke `cila-cakeland-v2`.
 - **v1.0.2 (2026-12-21):** Penambahan **Mobile Bottom Dock** floating 5 tombol (`Beranda`, `Menu`, `Custom`, `Lacak`, `Keranjang` + badge jumlah real-time) khusus layar `<= 860px` dengan safe-area inset & penyesuaian posisi footer/toast (`public/index.html`, `public/css/main.css`, `public/js/app.js`, cache `cila-cakeland-v3`).
+- **v1.0.3 (2026-12-21):** Penghapusan pilihan **Isian & Krim** dari form Request Custom Cake, estimasi harga, Struk, Lacak Pesanan, dan Panel Admin secara non-destruktif (kolom `IsianKrim` tetap dipertahankan dengan nilai default `'-'`; cache `cila-cakeland-v4`).
