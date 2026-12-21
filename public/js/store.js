@@ -59,7 +59,8 @@ export function addToCart(product, qty, selectedVariant) {
   var variants = Array.isArray(product.varianUkuran) ? product.varianUkuran : [];
   var activeVar = selectedVariant || (variants.length > 0 ? variants[0] : null);
   var ukuran = activeVar ? String(activeVar.ukuran || '').trim() : '';
-  var harga = activeVar ? (Number(activeVar.harga) || 0) : (Number(product.harga) || 0);
+  var hargaDasar = Number(product.harga) || 0;
+  var harga = activeVar ? (Number(activeVar.harga) || 0) : hargaDasar;
   var key = product.id + '::' + ukuran;
 
   var found = null;
@@ -73,6 +74,7 @@ export function addToCart(product, qty, selectedVariant) {
     var maxStock = Number(product.stok) || 99;
     found.cartKey = key;
     found.harga = harga;
+    found.hargaDasar = hargaDasar;
     found.varianUkuran = variants;
     found.qty = Math.min(maxStock, found.qty + addQty);
   } else {
@@ -82,6 +84,7 @@ export function addToCart(product, qty, selectedVariant) {
       nama: product.nama,
       ukuran: ukuran,
       harga: harga,
+      hargaDasar: hargaDasar,
       fotoUrl: product.fotoUrl || '',
       stok: Number(product.stok) || 99,
       tipe: product.tipe || 'Ready Stock',
@@ -92,7 +95,7 @@ export function addToCart(product, qty, selectedVariant) {
   notifyCartChange();
 }
 
-export function updateCartItemVariant(cartKey, newUkuran) {
+export function updateCartItemVariant(cartKey, newUkuran, fallbackOptions) {
   var idx = -1;
   for (var i = 0; i < state.cart.length; i++) {
     var k = getItemCartKey(state.cart[i]);
@@ -104,17 +107,25 @@ export function updateCartItemVariant(cartKey, newUkuran) {
   if (idx === -1) return;
 
   var item = state.cart[idx];
-  var variants = Array.isArray(item.varianUkuran) ? item.varianUkuran : [];
-  var chosen = null;
-  for (var v = 0; v < variants.length; v++) {
-    if (variants[v].ukuran === newUkuran) {
-      chosen = variants[v];
-      break;
-    }
-  }
-  if (!chosen) return;
+  var targetUkuran = String(newUkuran || '').trim();
+  var nextPrice = Number(item.hargaDasar || item.harga) || 0;
 
-  var nextKey = item.id + '::' + chosen.ukuran;
+  if (targetUkuran) {
+    var pool = (Array.isArray(item.varianUkuran) && item.varianUkuran.length > 0)
+      ? item.varianUkuran
+      : (Array.isArray(fallbackOptions) ? fallbackOptions : []);
+    var chosen = null;
+    for (var v = 0; v < pool.length; v++) {
+      if (pool[v].ukuran === targetUkuran) {
+        chosen = pool[v];
+        break;
+      }
+    }
+    if (!chosen) return;
+    nextPrice = Number(chosen.harga) || 0;
+  }
+
+  var nextKey = item.id + '::' + targetUkuran;
   // Jika sudah ada baris lain dengan produk & ukuran sama, gabungkan jumlahnya
   for (var j = 0; j < state.cart.length; j++) {
     if (j !== idx && getItemCartKey(state.cart[j]) === nextKey) {
@@ -125,8 +136,11 @@ export function updateCartItemVariant(cartKey, newUkuran) {
     }
   }
 
-  item.ukuran = chosen.ukuran;
-  item.harga = Number(chosen.harga) || 0;
+  if (item.hargaDasar === undefined) {
+    item.hargaDasar = Number(item.harga) || 0;
+  }
+  item.ukuran = targetUkuran;
+  item.harga = nextPrice;
   item.cartKey = nextKey;
   notifyCartChange();
 }
@@ -142,6 +156,10 @@ export function syncCartVariantsFromProducts(products) {
     var it = state.cart[i];
     var prod = byId[it.id];
     if (!prod) continue;
+    if (it.hargaDasar === undefined) {
+      it.hargaDasar = Number(prod.harga) || 0;
+      changed = true;
+    }
     var vars = Array.isArray(prod.varianUkuran) ? prod.varianUkuran : [];
     if (vars.length > 0) {
       it.varianUkuran = vars;

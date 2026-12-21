@@ -432,6 +432,18 @@ function createOrder_(payload) {
       prodIndexById[String(prodValues[p][COL_PRODUK.ID])] = p;
     }
 
+    // Master Daftar Ukuran & Harga (HargaCustomRef tipe 'Ukuran') untuk Checkout
+    var masterRefRows = getDataRows_(SHEET_NAMES.HARGA_CUSTOM);
+    var masterSizeMap = {};
+    for (var mr = 0; mr < masterRefRows.length; mr++) {
+      if (
+        String(masterRefRows[mr][COL_HARGA_CUSTOM.STATUS]) === 'Aktif' &&
+        String(masterRefRows[mr][COL_HARGA_CUSTOM.TIPE]) === 'Ukuran'
+      ) {
+        masterSizeMap[String(masterRefRows[mr][COL_HARGA_CUSTOM.NAMA])] = Number(masterRefRows[mr][COL_HARGA_CUSTOM.HARGA]) || 0;
+      }
+    }
+
     var verifiedItems = [];
     var subtotal = 0;
 
@@ -472,6 +484,9 @@ function createOrder_(payload) {
         }
         price = Number(matchedVar.harga) || 0;
         itemLabel = String(row[COL_PRODUK.NAMA]) + ' (' + matchedVar.ukuran + ')';
+      } else if (reqUkuran && masterSizeMap[reqUkuran] !== undefined) {
+        price = masterSizeMap[reqUkuran];
+        itemLabel = String(row[COL_PRODUK.NAMA]) + ' (' + reqUkuran + ')';
       }
 
       subtotal += price * qty;

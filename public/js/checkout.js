@@ -232,6 +232,15 @@ export function renderCheckoutPage(container, navigate) {
   var dd = String(today.getDate()).padStart(2, '0');
   document.getElementById('chk-tgl').value = yyyy + '-' + mm + '-' + dd;
 
+  function getMasterSizes() {
+    var list = (state.customRefs && Array.isArray(state.customRefs.Ukuran)) ? state.customRefs.Ukuran : [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      out.push({ ukuran: list[i].nama, harga: Number(list[i].harga) || 0 });
+    }
+    return out;
+  }
+
   function renderEditableItems() {
     var slot = document.getElementById('chk-editable-items');
     if (!slot) return;
@@ -240,11 +249,15 @@ export function renderCheckoutPage(container, navigate) {
       return;
     }
 
+    var masterSizes = getMasterSizes();
     var ih = '';
     for (var i = 0; i < state.cart.length; i++) {
       var it = state.cart[i];
       var key = it.cartKey || (it.id + '::' + (it.ukuran || ''));
-      var vars = Array.isArray(it.varianUkuran) ? it.varianUkuran : [];
+      var ownVars = Array.isArray(it.varianUkuran) ? it.varianUkuran : [];
+      var useOwn = ownVars.length > 0;
+      var sizeList = useOwn ? ownVars : masterSizes;
+      var basePrice = it.hargaDasar !== undefined ? Number(it.hargaDasar) : Number(it.harga);
 
       ih += '<div class="cart-item" style="align-items:flex-start;">';
       ih += '<img src="' + esc(it.fotoUrl || getPlaceholderImg()) + '" alt="' + esc(it.nama) + '" class="cart-item-img" onerror="this.src=\'' + esc(getPlaceholderImg()) + '\'">';
@@ -254,13 +267,17 @@ export function renderCheckoutPage(container, navigate) {
       ih += '<div style="font-weight:800;font-size:14px;color:var(--pink-600);white-space:nowrap;">' + esc(formatRupiah(it.qty * it.harga)) + '</div>';
       ih += '</div>';
 
-      if (vars.length > 0) {
+      if (sizeList.length > 0) {
         ih += '<div style="margin-top:8px;">';
-        ih += '<label class="form-label" style="font-size:12px;margin-bottom:4px;display:block;">Pilih Ukuran *</label>';
-        ih += '<select class="form-select chk-size-select" data-cart-key="' + esc(key) + '" style="padding:8px 12px;font-size:13px;">';
-        for (var v = 0; v < vars.length; v++) {
-          var sel = vars[v].ukuran === it.ukuran ? ' selected' : '';
-          ih += '<option value="' + esc(vars[v].ukuran) + '"' + sel + '>' + esc(vars[v].ukuran) + ' — ' + esc(formatRupiah(vars[v].harga)) + '</option>';
+        ih += '<label class="form-label" style="font-size:12.5px;margin-bottom:5px;display:block;">Ukuran / Diameter Kue *</label>';
+        ih += '<select class="form-select chk-size-select" data-cart-key="' + esc(key) + '">';
+        if (!useOwn) {
+          var stdSel = !it.ukuran ? ' selected' : '';
+          ih += '<option value=""' + stdSel + '>Ukuran Standar Produk (' + esc(formatRupiah(basePrice)) + ')</option>';
+        }
+        for (var v = 0; v < sizeList.length; v++) {
+          var sel = sizeList[v].ukuran === it.ukuran ? ' selected' : '';
+          ih += '<option value="' + esc(sizeList[v].ukuran) + '"' + sel + '>' + esc(sizeList[v].ukuran) + ' (' + esc(formatRupiah(sizeList[v].harga)) + ')</option>';
         }
         ih += '</select>';
         ih += '</div>';
@@ -282,7 +299,7 @@ export function renderCheckoutPage(container, navigate) {
     for (var s = 0; s < selects.length; s++) {
       selects[s].addEventListener('change', function (ev) {
         var cKey = ev.currentTarget.getAttribute('data-cart-key');
-        updateCartItemVariant(cKey, ev.currentTarget.value);
+        updateCartItemVariant(cKey, ev.currentTarget.value, masterSizes);
         renderEditableItems();
         renderSummary();
       });

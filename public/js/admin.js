@@ -49,6 +49,7 @@ export function renderAdminPage(container, navigate, onSettingsUpdated) {
   html += buildTabBtn('produk', 'cake', 'Produk');
   html += buildTabBtn('pesanan', 'receipt', 'Pesanan Reguler');
   html += buildTabBtn('custom', 'sparkles', 'Custom Cake');
+  html += buildTabBtn('ukuran', 'cash', 'Ukuran & Harga');
   html += buildTabBtn('zona', 'truck', 'Zona Ongkir');
   html += buildTabBtn('pengaturan', 'settings', 'Pengaturan & Testimoni');
   html += '</div>';
@@ -165,6 +166,8 @@ function renderActiveAdminTab(forceRefresh, onSettingsUpdated) {
     renderAdminOrdersTab(content, forceRefresh);
   } else if (adminState.tab === 'custom') {
     renderAdminCustomTab(content, forceRefresh);
+  } else if (adminState.tab === 'ukuran') {
+    renderAdminSizesTab(content, forceRefresh, onSettingsUpdated);
   } else if (adminState.tab === 'zona') {
     renderAdminZonesTab(content, forceRefresh, onSettingsUpdated);
   } else if (adminState.tab === 'pengaturan') {
@@ -814,6 +817,82 @@ function openCustomUpdateModal(c, onSaved) {
       btn.innerHTML = icon('check', 15) + ' Simpan &amp; Terbitkan No. Struk';
     }
   });
+}
+
+/* ============================================================================
+ * TAB 3B: MASTER UKURAN & HARGA (Checkout & Custom Cake)
+ * ============================================================================ */
+async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
+  content.innerHTML = '<div class="card" style="text-align:center;padding:28px;">Memuat daftar ukuran &amp; harga...</div>';
+  try {
+    var master = await apiCached('admin:master', 'adminGetMasterData', {}, forceRefresh);
+    var allRefs = master.customRefs || [];
+    var sizes = [];
+    for (var i = 0; i < allRefs.length; i++) {
+      if (allRefs[i].tipe === 'Ukuran') sizes.push(allRefs[i]);
+    }
+
+    var h = '<div class="toolbar">';
+    h += '<div><h2 class="card-title" style="margin:0;">Master Ukuran &amp; Harga</h2><p class="form-hint" style="margin-top:2px;">Pilihan ukuran ini otomatis tampil di dropdown <strong>Checkout</strong> maupun <strong>Custom Cake</strong>.</p></div>';
+    h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-size">' + icon('plus', 15) + ' Tambah Ukuran &amp; Harga</button>';
+    h += '</div>';
+
+    if (sizes.length === 0) {
+      h += '<div class="empty-state"><h3>Belum Ada Pilihan Ukuran</h3><p>Klik "+ Tambah Ukuran &amp; Harga" untuk menambahkan daftar diameter/ukuran kue.</p></div>';
+    } else {
+      h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Nama Ukuran / Diameter</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+      for (var s = 0; s < sizes.length; s++) {
+        var sz = sizes[s];
+        h += '<tr>';
+        h += '<td class="cell-mono">' + esc(sz.id) + '</td>';
+        h += '<td style="font-weight:700;">' + esc(sz.nama) + '</td>';
+        h += '<td style="font-weight:800;color:var(--cocoa-900);">' + esc(formatRupiah(sz.harga)) + '</td>';
+        h += '<td><span class="badge ' + statusBadgeClass(sz.status) + '">' + esc(sz.status) + '</span></td>';
+        h += '<td><div class="action-btns">';
+        h += '<button type="button" class="mini-btn" data-edit-size="' + s + '">' + icon('edit', 13) + ' Edit</button>';
+        h += '<button type="button" class="mini-btn danger" data-del-size="' + esc(sz.id) + '">' + icon('trash', 13) + '</button>';
+        h += '</div></td></tr>';
+      }
+      h += '</tbody></table></div>';
+    }
+    content.innerHTML = h;
+
+    var reloadSizes = function () {
+      invalidateCache('admin:master');
+      invalidateCache('init');
+      if (onSettingsUpdated) onSettingsUpdated();
+      renderAdminSizesTab(content, true, onSettingsUpdated);
+    };
+
+    document.getElementById('adm-add-size').addEventListener('click', function () {
+      openCustomRefModal({ id: '', tipe: 'Ukuran', nama: '', harga: '', status: 'Aktif' }, reloadSizes);
+    });
+
+    var eBtns = content.querySelectorAll('[data-edit-size]');
+    for (var e = 0; e < eBtns.length; e++) {
+      eBtns[e].addEventListener('click', function (ev) {
+        var idx = parseInt(ev.currentTarget.getAttribute('data-edit-size'), 10);
+        openCustomRefModal(sizes[idx], reloadSizes);
+      });
+    }
+
+    var dBtns = content.querySelectorAll('[data-del-size]');
+    for (var d = 0; d < dBtns.length; d++) {
+      dBtns[d].addEventListener('click', async function (ev) {
+        var sid = ev.currentTarget.getAttribute('data-del-size');
+        if (!confirm('Hapus pilihan ukuran ' + sid + '?')) return;
+        try {
+          await apiRequest('adminDeleteCustomRef', { id: sid });
+          showToast('Pilihan ukuran dihapus.', 'success');
+          reloadSizes();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+  } catch (err) {
+    content.innerHTML = '<div class="notice-box">Gagal memuat daftar ukuran: ' + esc(err.message) + '</div>';
+  }
 }
 
 /* ============================================================================
