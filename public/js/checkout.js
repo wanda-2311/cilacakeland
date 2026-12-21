@@ -5,12 +5,14 @@ import { esc, formatRupiah, showToast, compressImageFile, getPlaceholderImg } fr
 import {
   state,
   updateCartQty,
+  updateCartItemVariant,
+  syncCartVariantsFromProducts,
   removeFromCart,
   clearCart,
   getCartSubtotal,
   getStoreInfo
 } from './store.js';
-import { apiRequest, invalidateCache } from './api.js';
+import { apiRequest, apiCached, isApiConfigured, invalidateCache } from './api.js';
 import { openReceiptModal } from './receipt.js';
 
 export function openCartDrawer(navigate) {
@@ -143,9 +145,16 @@ export function renderCheckoutPage(container, navigate) {
   // KOLOM KIRI: FORMULIR
   html += '<div style="display:flex;flex-direction:column;gap:20px;">';
 
-  // 1. Data Pemesan
+  // 1. Pesanan & Pilihan Ukuran
   html += '<div class="card">';
-  html += '<h2 class="card-title">1. Data Pemesan</h2>';
+  html += '<h2 class="card-title">1. Pesanan &amp; Pilihan Ukuran</h2>';
+  html += '<p class="form-hint" style="margin-top:-8px;margin-bottom:14px;">Pilih atau sesuaikan ukuran kue dan jumlah pesanan Anda sebelum checkout.</p>';
+  html += '<div id="chk-editable-items"></div>';
+  html += '</div>';
+
+  // 2. Data Pemesan
+  html += '<div class="card">';
+  html += '<h2 class="card-title">2. Data Pemesan</h2>';
   html += '<div class="form-grid">';
   html += '<div class="form-group"><label class="form-label" for="chk-nama">Nama Lengkap *</label><input type="text" id="chk-nama" class="form-input" placeholder="Nama penerima pesanan" required></div>';
   html += '<div class="form-group"><label class="form-label" for="chk-wa">Nomor WhatsApp *</label><input type="tel" id="chk-wa" class="form-input" placeholder="08xxxxxxxxxx" required></div>';
@@ -155,9 +164,9 @@ export function renderCheckoutPage(container, navigate) {
   html += '</div>';
   html += '</div>';
 
-  // 2. Pengiriman (Pick Up / Delivery)
+  // 3. Pengiriman (Pick Up / Delivery)
   html += '<div class="card">';
-  html += '<h2 class="card-title">2. Metode Pengambilan / Pengiriman</h2>';
+  html += '<h2 class="card-title">3. Metode Pengambilan / Pengiriman</h2>';
   html += '<div class="segment-group" style="margin-bottom:16px;">';
   html += '<button type="button" class="segment-option active" data-ship="Pick Up">' + icon('store', 22) + '<div><div class="segment-title">Pick Up di Toko</div><div class="segment-sub">Ambil sendiri • Ongkir Rp 0</div></div></button>';
   html += '<button type="button" class="segment-option" data-ship="Delivery">' + icon('truck', 22) + '<div><div class="segment-title">Delivery Kurir</div><div class="segment-sub">Antar ke alamat • Tarif per zona</div></div></button>';
@@ -172,9 +181,9 @@ export function renderCheckoutPage(container, navigate) {
   html += '</div>';
   html += '</div>';
 
-  // 3. Pembayaran (COD / QRIS)
+  // 4. Pembayaran (COD / QRIS)
   html += '<div class="card">';
-  html += '<h2 class="card-title">3. Metode Pembayaran</h2>';
+  html += '<h2 class="card-title">4. Metode Pembayaran</h2>';
   html += '<div class="segment-group">';
   html += '<button type="button" class="segment-option active" data-pay="COD">' + icon('cash', 22) + '<div><div class="segment-title">COD (Bayar di Tempat)</div><div class="segment-sub">Tunai saat ambil / terima kue</div></div></button>';
   html += '<button type="button" class="segment-option" data-pay="QRIS">' + icon('qr', 22) + '<div><div class="segment-title">QRIS Instan</div><div class="segment-sub">Scan QRIS &amp; upload bukti transfer</div></div></button>';
@@ -223,6 +232,90 @@ export function renderCheckoutPage(container, navigate) {
   var dd = String(today.getDate()).padStart(2, '0');
   document.getElementById('chk-tgl').value = yyyy + '-' + mm + '-' + dd;
 
+  function renderEditableItems() {
+    var slot = document.getElementById('chk-editable-items');
+    if (!slot) return;
+    if (state.cart.length === 0) {
+      renderCheckoutPage(container, navigate);
+      return;
+    }
+
+    var ih = '';
+    for (var i = 0; i < state.cart.length; i++) {
+      var it = state.cart[i];
+      var key = it.cartKey || (it.id + '::' + (it.ukuran || ''));
+      var vars = Array.isArray(it.varianUkuran) ? it.varianUkuran : [];
+
+      ih += '<div class="cart-item" style="align-items:flex-start;">';
+      ih += '<img src="' + esc(it.fotoUrl || getPlaceholderImg()) + '" alt="' + esc(it.nama) + '" class="cart-item-img" onerror="this.src=\'' + esc(getPlaceholderImg()) + '\'">';
+      ih += '<div class="cart-item-info">';
+      ih += '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">';
+      ih += '<div style="font-weight:700;font-size:14.5px;color:var(--cocoa-900);">' + esc(it.nama) + '</div>';
+      ih += '<div style="font-weight:800;font-size:14px;color:var(--pink-600);white-space:nowrap;">' + esc(formatRupiah(it.qty * it.harga)) + '</div>';
+      ih += '</div>';
+
+      if (vars.length > 0) {
+        ih += '<div style="margin-top:8px;">';
+        ih += '<label class="form-label" style="font-size:12px;margin-bottom:4px;display:block;">Pilih Ukuran *</label>';
+        ih += '<select class="form-select chk-size-select" data-cart-key="' + esc(key) + '" style="padding:8px 12px;font-size:13px;">';
+        for (var v = 0; v < vars.length; v++) {
+          var sel = vars[v].ukuran === it.ukuran ? ' selected' : '';
+          ih += '<option value="' + esc(vars[v].ukuran) + '"' + sel + '>' + esc(vars[v].ukuran) + ' — ' + esc(formatRupiah(vars[v].harga)) + '</option>';
+        }
+        ih += '</select>';
+        ih += '</div>';
+      } else {
+        ih += '<div class="form-hint" style="margin-top:2px;">Harga satuan: ' + esc(formatRupiah(it.harga)) + '</div>';
+      }
+
+      ih += '<div class="cart-qty-ctrl" style="margin-top:10px;">';
+      ih += '<button type="button" class="qty-btn chk-qty-minus" data-cart-key="' + esc(key) + '">' + icon('minus', 14) + '</button>';
+      ih += '<span style="font-weight:700;min-width:24px;text-align:center;">' + it.qty + '</span>';
+      ih += '<button type="button" class="qty-btn chk-qty-plus" data-cart-key="' + esc(key) + '">' + icon('plus', 14) + '</button>';
+      ih += '<button type="button" class="qty-btn chk-qty-del" style="margin-left:auto;color:var(--danger-text);" data-cart-key="' + esc(key) + '" title="Hapus item">' + icon('trash', 14) + '</button>';
+      ih += '</div>';
+      ih += '</div></div>';
+    }
+    slot.innerHTML = ih;
+
+    var selects = slot.querySelectorAll('.chk-size-select');
+    for (var s = 0; s < selects.length; s++) {
+      selects[s].addEventListener('change', function (ev) {
+        var cKey = ev.currentTarget.getAttribute('data-cart-key');
+        updateCartItemVariant(cKey, ev.currentTarget.value);
+        renderEditableItems();
+        renderSummary();
+      });
+    }
+
+    var mBtns = slot.querySelectorAll('.chk-qty-minus');
+    for (var m = 0; m < mBtns.length; m++) {
+      mBtns[m].addEventListener('click', function (ev) {
+        updateCartQty(ev.currentTarget.getAttribute('data-cart-key'), -1);
+        renderEditableItems();
+        renderSummary();
+      });
+    }
+
+    var pBtns = slot.querySelectorAll('.chk-qty-plus');
+    for (var p = 0; p < pBtns.length; p++) {
+      pBtns[p].addEventListener('click', function (ev) {
+        updateCartQty(ev.currentTarget.getAttribute('data-cart-key'), 1);
+        renderEditableItems();
+        renderSummary();
+      });
+    }
+
+    var dBtns = slot.querySelectorAll('.chk-qty-del');
+    for (var d = 0; d < dBtns.length; d++) {
+      dBtns[d].addEventListener('click', function (ev) {
+        removeFromCart(ev.currentTarget.getAttribute('data-cart-key'));
+        renderEditableItems();
+        renderSummary();
+      });
+    }
+  }
+
   function renderSummary() {
     var subtotal = getCartSubtotal();
     var zone = getSelectedZone();
@@ -246,7 +339,24 @@ export function renderCheckoutPage(container, navigate) {
     if (qrisAmt) qrisAmt.textContent = formatRupiah(total);
   }
 
+  // Sinkronkan daftar varian ukuran untuk item yang mungkin berasal dari keranjang lama
+  syncCartVariantsFromProducts(state.featuredProducts || []);
+  renderEditableItems();
   renderSummary();
+
+  var needsHydrate = state.cart.some(function (it) {
+    return !Array.isArray(it.varianUkuran) || it.varianUkuran.length === 0;
+  });
+  if (needsHydrate && isApiConfigured()) {
+    apiCached('products:all-checkout', 'getProducts', { page: 1, limit: 50 }, false)
+      .then(function (data) {
+        if (data && Array.isArray(data.items) && syncCartVariantsFromProducts(data.items)) {
+          renderEditableItems();
+          renderSummary();
+        }
+      })
+      .catch(function () {});
+  }
 
   // Toggle Pick Up / Delivery
   var shipBtns = container.querySelectorAll('[data-ship]');
