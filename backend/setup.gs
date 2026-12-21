@@ -38,7 +38,8 @@ var SHEETS_SCHEMA = [
       'Unggulan',
       'StatusAktif',
       'CreatedAt',
-      'UpdatedAt'
+      'UpdatedAt',
+      'VarianUkuranJSON'
     ]
   },
   {
@@ -217,12 +218,12 @@ function seedInitialRows_(sheet, sheetName) {
 
   if (sheetName === SHEET_NAMES.PRODUK) {
     var sampleProducts = [
-      ['PRD-001', 'Strawberry Velvet Cake', 'Birthday Cake', 'Sponge lembut rasa stroberi dengan krim mascarpone homemade dan potongan stroberi segar.', 185000, 12, 'Ready Stock', '', true, 'Aktif', nowIso, nowIso],
-      ['PRD-002', 'Dark Choco Ganache Cake', 'Birthday Cake', 'Kue cokelat moist berlapis ganache cokelat premium dengan topping beri segar.', 195000, 10, 'Ready Stock', '', true, 'Aktif', nowIso, nowIso],
-      ['PRD-003', 'Pink Berry Cupcake Box (6 pcs)', 'Cupcake', 'Isi 6 cupcake vanila & cokelat dengan buttercream pink lembut tidak eneg.', 75000, 20, 'Ready Stock', '', true, 'Aktif', nowIso, nowIso],
-      ['PRD-004', 'Tiramisu Dessert Box', 'Dessert Box', 'Lapisan sponge kopi lembut, krim keju velvety, dan taburan bubuk kakao pilihan.', 55000, 18, 'Ready Stock', '', true, 'Aktif', nowIso, nowIso],
-      ['PRD-005', 'Korean Bento Cake 10cm', 'Bento Cake', 'Mini cake diameter 10 cm cocok untuk kejutan manis. Bisa request tulisan singkat.', 65000, 15, 'Pre-Order', '', false, 'Aktif', nowIso, nowIso],
-      ['PRD-006', 'Choco Berry Slice Cake', 'Slice Cake', 'Potongan kue cokelat berlapis krim pink stroberi untuk teman santai sore hari.', 28000, 25, 'Ready Stock', '', false, 'Aktif', nowIso, nowIso]
+      ['PRD-001', 'Strawberry Velvet Cake', 'Birthday Cake', 'Sponge lembut rasa stroberi dengan krim mascarpone homemade dan potongan stroberi segar.', 145000, 12, 'Ready Stock', '', true, 'Aktif', nowIso, nowIso, JSON.stringify([{ ukuran: '14 cm', harga: 145000 }, { ukuran: '16 cm', harga: 185000 }, { ukuran: '18 cm', harga: 235000 }])],
+      ['PRD-002', 'Dark Choco Ganache Cake', 'Birthday Cake', 'Kue cokelat moist berlapis ganache cokelat premium dengan topping beri segar.', 155000, 10, 'Ready Stock', '', true, 'Aktif', nowIso, nowIso, JSON.stringify([{ ukuran: '14 cm', harga: 155000 }, { ukuran: '16 cm', harga: 195000 }, { ukuran: '18 cm', harga: 245000 }])],
+      ['PRD-003', 'Pink Berry Cupcake Box (6 pcs)', 'Cupcake', 'Isi 6 cupcake vanila & cokelat dengan buttercream pink lembut tidak eneg.', 75000, 20, 'Ready Stock', '', true, 'Aktif', nowIso, nowIso, ''],
+      ['PRD-004', 'Tiramisu Dessert Box', 'Dessert Box', 'Lapisan sponge kopi lembut, krim keju velvety, dan taburan bubuk kakao pilihan.', 55000, 18, 'Ready Stock', '', true, 'Aktif', nowIso, nowIso, ''],
+      ['PRD-005', 'Korean Bento Cake 10cm', 'Bento Cake', 'Mini cake diameter 10 cm cocok untuk kejutan manis. Bisa request tulisan singkat.', 65000, 15, 'Pre-Order', '', false, 'Aktif', nowIso, nowIso, ''],
+      ['PRD-006', 'Choco Berry Slice Cake', 'Slice Cake', 'Potongan kue cokelat berlapis krim pink stroberi untuk teman santai sore hari.', 28000, 25, 'Ready Stock', '', false, 'Aktif', nowIso, nowIso, '']
     ];
     sheet.getRange(2, 1, sampleProducts.length, sampleProducts[0].length).setValues(sampleProducts);
   } else if (sheetName === SHEET_NAMES.ZONA_ONGKIR) {

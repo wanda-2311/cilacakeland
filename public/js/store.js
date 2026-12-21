@@ -50,23 +50,35 @@ function saveCart() {
   }
 }
 
-export function addToCart(product, qty) {
+function getItemCartKey(item) {
+  return item.cartKey || (item.id + '::' + (item.ukuran || ''));
+}
+
+export function addToCart(product, qty, selectedVariant) {
   var addQty = qty || 1;
+  var ukuran = selectedVariant ? String(selectedVariant.ukuran || '').trim() : '';
+  var harga = selectedVariant ? (Number(selectedVariant.harga) || 0) : (Number(product.harga) || 0);
+  var key = product.id + '::' + ukuran;
+
   var found = null;
   for (var i = 0; i < state.cart.length; i++) {
-    if (state.cart[i].id === product.id) {
+    if (getItemCartKey(state.cart[i]) === key) {
       found = state.cart[i];
       break;
     }
   }
   if (found) {
     var maxStock = Number(product.stok) || 99;
+    found.cartKey = key;
+    found.harga = harga;
     found.qty = Math.min(maxStock, found.qty + addQty);
   } else {
     state.cart.push({
+      cartKey: key,
       id: product.id,
       nama: product.nama,
-      harga: Number(product.harga) || 0,
+      ukuran: ukuran,
+      harga: harga,
       fotoUrl: product.fotoUrl || '',
       stok: Number(product.stok) || 99,
       tipe: product.tipe || 'Ready Stock',
@@ -76,9 +88,10 @@ export function addToCart(product, qty) {
   notifyCartChange();
 }
 
-export function updateCartQty(productId, delta) {
+export function updateCartQty(cartKey, delta) {
   for (var i = 0; i < state.cart.length; i++) {
-    if (state.cart[i].id === productId) {
+    var k = getItemCartKey(state.cart[i]);
+    if (k === cartKey || state.cart[i].id === cartKey) {
       var next = state.cart[i].qty + delta;
       if (next <= 0) {
         state.cart.splice(i, 1);
@@ -91,9 +104,10 @@ export function updateCartQty(productId, delta) {
   notifyCartChange();
 }
 
-export function removeFromCart(productId) {
+export function removeFromCart(cartKey) {
   state.cart = state.cart.filter(function (item) {
-    return item.id !== productId;
+    var k = getItemCartKey(item);
+    return k !== cartKey && item.id !== cartKey;
   });
   notifyCartChange();
 }

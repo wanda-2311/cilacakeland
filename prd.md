@@ -339,7 +339,7 @@ d:\Cila cakeland\
 - **Palet Warna Aktif:** Primary Pink (`#FFF5F7`, `#E05280`, `#FADCE6`), Secondary Putih (`#FFFFFF`), Accent Cokelat (`#4A1C24`, `#5C2A24`, `#7A4E48`).
 
 ## Skema Kolom Database Terkini (0-Based Index)
-- `Produk`: `0:ProductID, 1:NamaProduk, 2:Kategori, 3:Deskripsi, 4:Harga, 5:Stok, 6:TipeKetersediaan, 7:FotoURL, 8:Unggulan, 9:StatusAktif, 10:CreatedAt, 11:UpdatedAt`
+- `Produk`: `0:ProductID, 1:NamaProduk, 2:Kategori, 3:Deskripsi, 4:Harga, 5:Stok, 6:TipeKetersediaan, 7:FotoURL, 8:Unggulan, 9:StatusAktif, 10:CreatedAt, 11:UpdatedAt, 12:VarianUkuranJSON`
 - `Pesanan`: `0:OrderID, 1:NoStruk, 2:TanggalWaktu, 3:NamaPelanggan, 4:NoWA, 5:MetodePengiriman, 6:ZonaID, 7:NamaZona, 8:AlamatPengiriman, 9:JadwalAmbilKirim, 10:ItemsJSON, 11:Subtotal, 12:Ongkir, 13:TotalBayar, 14:MetodeBayar, 15:StatusBayar, 16:BuktiBayarURL, 17:StatusPesanan, 18:DilayaniOleh, 19:Catatan, 20:JumlahBayar, 21:Kembalian`
 - `CustomCake`: `0:CustomID, 1:NoStruk, 2:TanggalRequest, 3:NamaPelanggan, 4:NoWA, 5:UkuranKue, 6:RasaBase, 7:IsianKrim, 8:TemaTulisan, 9:FotoReferensiURL, 10:JadwalDibutuhkan, 11:MetodePengiriman, 12:NamaZona, 13:AlamatPengiriman, 14:Ongkir, 15:EstimasiHargaDasar, 16:HargaFinalAdmin, 17:MetodeBayar, 18:StatusBayar, 19:BuktiBayarURL, 20:StatusCustom, 21:CatatanAdmin`
 - `ZonaOngkir`: `0:ZonaID, 1:NamaZona, 2:TarifOngkir, 3:EstimasiWaktu, 4:StatusAktif`
@@ -349,7 +349,7 @@ d:\Cila cakeland\
 
 ## Logika Bisnis & Formula Hitung Aktif
 - **Penomoran Otomatis (`LockService` + `MAX + 1`):** `ORD-YYYYMMDD-XXX`, `INV-YYYYMMDD-XXX`, `CST-YYYYMMDD-XXX`, `PRD-XXX`, `ZNA-XXX`, `TST-XXX`, `REF-XXX`.
-- **Subtotal Pesanan Reguler:** $\sum (\text{HargaProdukDariSheet} \times \text{Qty})$.
+- **Subtotal Pesanan Reguler:** $\sum (\text{HargaProdukAtauVarianUkuranDariSheet} \times \text{Qty})$.
 - **Total Bayar Pesanan Reguler:** $\text{Subtotal} + \text{OngkirZona}$ (jika `Delivery`), atau $\text{Subtotal} + 0$ (jika `Pick Up`).
 - **Estimasi Harga Dasar Custom Cake:** $\text{HargaUkuran} + \text{HargaRasa} + \text{OngkirZona}$ (diambil dinamis dari `HargaCustomRef` & `ZonaOngkir`; field `IsianKrim` tidak dipakai di form dan diisi default `'-'`).
 - **Harga Final Custom Cake:** Diisi/disesuaikan oleh Admin di kolom `HargaFinalAdmin`; jika `> 0`, struk menggunakan `HargaFinalAdmin`, selain itu merujuk `EstimasiHargaDasar`.
@@ -361,3 +361,4 @@ d:\Cila cakeland\
 - **v1.0.1 (2026-12-21):** Perbaikan layout Flexbox scroll pada seluruh modal form Admin (`.dialog-modal > form` di `public/css/receipt.css`), peningkatan UX area upload foto produk ke Google Drive di `public/js/admin.js`, dan pembaruan cache Service Worker ke `cila-cakeland-v2`.
 - **v1.0.2 (2026-12-21):** Penambahan **Mobile Bottom Dock** floating 5 tombol (`Beranda`, `Menu`, `Custom`, `Lacak`, `Keranjang` + badge jumlah real-time) khusus layar `<= 860px` dengan safe-area inset & penyesuaian posisi footer/toast (`public/index.html`, `public/css/main.css`, `public/js/app.js`, cache `cila-cakeland-v3`).
 - **v1.0.3 (2026-12-21):** Penghapusan pilihan **Isian & Krim** dari form Request Custom Cake, estimasi harga, Struk, Lacak Pesanan, dan Panel Admin secara non-destruktif (kolom `IsianKrim` tetap dipertahankan dengan nilai default `'-'`; cache `cila-cakeland-v4`).
+- **v1.0.4 (2026-12-21):** Penambahan **Pilihan Ukuran dengan Harga Berbeda** pada Produk (kolom baru `12:VarianUkuranJSON` via Safe Migration di `setup.gs` & `code.gs`, builder varian di Admin Produk, Modal Pilih Ukuran di Storefront, `cartKey` per ukuran di Keranjang/Checkout, validasi harga varian di backend, dan cache `cila-cakeland-v5`).

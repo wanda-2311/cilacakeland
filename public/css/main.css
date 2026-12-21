@@ -1355,6 +1355,57 @@
   color: var(--cocoa-500);
 }
 
+/* --- VARIANT SIZE PICKER & ADMIN VARIANT BUILDER --- */
+.variant-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.variant-option-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--pink-200);
+  background: var(--white);
+  color: var(--cocoa-900);
+  font-size: 14px;
+  cursor: pointer;
+  transition: var(--transition);
+  text-align: left;
+}
+
+.variant-option-btn:hover {
+  border-color: var(--pink-400);
+  background: var(--pink-50);
+}
+
+.variant-option-btn.active {
+  border-color: var(--pink-500);
+  background: var(--pink-50);
+  box-shadow: 0 0 0 2px rgba(224, 82, 128, 0.14);
+}
+
+.admin-variant-box {
+  background: var(--pink-50);
+  border: 1px solid var(--pink-200);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+.admin-variant-row {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
 /* --- MOBILE BOTTOM DOCK (PWA Floating Thumb Navigation) --- */
 .mobile-bottom-dock {
   display: none;

@@ -376,6 +376,10 @@ function buildProductCardHtml(item) {
   var imgSrc = item.fotoUrl || getPlaceholderImg();
   var isPO = String(item.tipe).toLowerCase().indexOf('pre') !== -1;
   var outOfStock = Number(item.stok) <= 0;
+  var variants = Array.isArray(item.varianUkuran) ? item.varianUkuran : [];
+  var hasVariants = variants.length > 0;
+  var displayPrice = hasVariants ? ('Mulai ' + formatRupiah(item.harga)) : formatRupiah(item.harga);
+  var stockLine = outOfStock ? 'Stok habis' : ('Stok: ' + item.stok + (hasVariants ? (' • ' + variants.length + ' ukuran') : ''));
 
   var html = '<article class="product-card">';
   html += '<div class="product-img-wrap">';
@@ -388,10 +392,10 @@ function buildProductCardHtml(item) {
   html += '<p class="product-desc">' + esc(item.deskripsi || 'Kue homemade segar dibuat dengan bahan pilihan.') + '</p>';
   html += '<div class="product-footer">';
   html += '<div>';
-  html += '<div class="product-price">' + esc(formatRupiah(item.harga)) + '</div>';
-  html += '<div class="product-stock">' + (outOfStock ? 'Stok habis' : ('Stok: ' + item.stok)) + '</div>';
+  html += '<div class="product-price">' + esc(displayPrice) + '</div>';
+  html += '<div class="product-stock">' + esc(stockLine) + '</div>';
   html += '</div>';
-  html += '<button type="button" class="btn-add-cart" data-add-id="' + esc(item.id) + '" title="Tambah ke Keranjang"' + (outOfStock ? ' disabled' : '') + '>' + icon('plus', 17) + '</button>';
+  html += '<button type="button" class="btn-add-cart" data-add-id="' + esc(item.id) + '" title="' + (hasVariants ? 'Pilih Ukuran' : 'Tambah ke Keranjang') + '"' + (outOfStock ? ' disabled' : '') + '>' + icon('plus', 17) + '</button>';
   html += '</div>';
   html += '</div>';
   html += '</article>';
@@ -405,13 +409,100 @@ function bindProductCardButtons(scopeEl, items) {
       var pid = ev.currentTarget.getAttribute('data-add-id');
       for (var k = 0; k < items.length; k++) {
         if (items[k].id === pid) {
-          addToCart(items[k], 1);
-          showToast(items[k].nama + ' masuk ke keranjang!', 'success');
+          var variants = Array.isArray(items[k].varianUkuran) ? items[k].varianUkuran : [];
+          if (variants.length > 0) {
+            openVariantPickerModal(items[k]);
+          } else {
+            addToCart(items[k], 1);
+            showToast(items[k].nama + ' masuk ke keranjang!', 'success');
+          }
           break;
         }
       }
     });
   }
+}
+
+function openVariantPickerModal(product) {
+  var root = document.getElementById('dialog-modal-root');
+  if (!root) return;
+  var variants = Array.isArray(product.varianUkuran) ? product.varianUkuran : [];
+  if (variants.length === 0) return;
+
+  var selectedIdx = 0;
+  var qty = 1;
+  var maxStock = Math.max(1, Number(product.stok) || 1);
+
+  var optsHtml = '';
+  for (var i = 0; i < variants.length; i++) {
+    var activeCls = i === 0 ? ' active' : '';
+    optsHtml += '<button type="button" class="variant-option-btn' + activeCls + '" data-var-idx="' + i + '">';
+    optsHtml += '<span style="font-weight:700;">' + esc(variants[i].ukuran) + '</span>';
+    optsHtml += '<span style="font-weight:800;color:var(--pink-600);">' + esc(formatRupiah(variants[i].harga)) + '</span>';
+    optsHtml += '</button>';
+  }
+
+  var html = '<div class="modal-backdrop" id="var-pick-backdrop"><div class="dialog-modal" style="max-width:440px;">';
+  html += '<div class="receipt-modal-head"><span class="receipt-modal-title">Pilih Ukuran Kue</span><button type="button" class="modal-close-btn" id="btn-close-vpick">' + icon('close', 20) + '</button></div>';
+  html += '<div class="dialog-body">';
+  html += '<div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">';
+  html += '<img src="' + esc(product.fotoUrl || getPlaceholderImg()) + '" alt="' + esc(product.nama) + '" class="cart-item-img" onerror="this.src=\'' + esc(getPlaceholderImg()) + '\'">';
+  html += '<div><div style="font-weight:800;font-size:15.5px;color:var(--cocoa-900);">' + esc(product.nama) + '</div><div class="form-hint">' + esc(product.kategori) + ' &bull; Stok: ' + product.stok + '</div></div>';
+  html += '</div>';
+  html += '<label class="form-label">Pilih Ukuran &amp; Harga *</label>';
+  html += '<div class="variant-option-list" id="vpick-options">' + optsHtml + '</div>';
+  html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:18px;padding-top:14px;border-top:1px dashed var(--pink-200);">';
+  html += '<span class="form-label" style="margin:0;">Jumlah</span>';
+  html += '<div class="cart-qty-ctrl" style="margin:0;">';
+  html += '<button type="button" class="qty-btn" id="vpick-minus">' + icon('minus', 14) + '</button>';
+  html += '<span id="vpick-qty" style="font-weight:800;min-width:26px;text-align:center;">1</span>';
+  html += '<button type="button" class="qty-btn" id="vpick-plus">' + icon('plus', 14) + '</button>';
+  html += '</div></div>';
+  html += '</div>';
+  html += '<div class="dialog-foot">';
+  html += '<button type="button" class="btn btn-cocoa btn-block" id="btn-confirm-vpick">Tambah ke Keranjang &bull; ' + esc(formatRupiah(variants[0].harga)) + '</button>';
+  html += '</div>';
+  html += '</div></div>';
+
+  root.innerHTML = html;
+
+  var closeFn = function () { root.innerHTML = ''; };
+  document.getElementById('btn-close-vpick').addEventListener('click', closeFn);
+  document.getElementById('var-pick-backdrop').addEventListener('click', function (ev) {
+    if (ev.target.id === 'var-pick-backdrop') closeFn();
+  });
+
+  function updateConfirmBtn() {
+    var chosen = variants[selectedIdx];
+    var total = (Number(chosen.harga) || 0) * qty;
+    document.getElementById('vpick-qty').textContent = String(qty);
+    document.getElementById('btn-confirm-vpick').textContent = 'Tambah ke Keranjang • ' + formatRupiah(total);
+  }
+
+  var optBtns = root.querySelectorAll('[data-var-idx]');
+  for (var b = 0; b < optBtns.length; b++) {
+    optBtns[b].addEventListener('click', function (ev) {
+      selectedIdx = parseInt(ev.currentTarget.getAttribute('data-var-idx'), 10);
+      for (var j = 0; j < optBtns.length; j++) {
+        optBtns[j].classList.toggle('active', j === selectedIdx);
+      }
+      updateConfirmBtn();
+    });
+  }
+
+  document.getElementById('vpick-minus').addEventListener('click', function () {
+    if (qty > 1) { qty--; updateConfirmBtn(); }
+  });
+  document.getElementById('vpick-plus').addEventListener('click', function () {
+    if (qty < maxStock) { qty++; updateConfirmBtn(); }
+  });
+
+  document.getElementById('btn-confirm-vpick').addEventListener('click', function () {
+    var chosen = variants[selectedIdx];
+    addToCart(product, qty, chosen);
+    showToast(product.nama + ' (' + chosen.ukuran + ') masuk ke keranjang!', 'success');
+    closeFn();
+  });
 }
 
 /* ============================================================================

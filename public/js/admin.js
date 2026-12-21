@@ -226,11 +226,14 @@ async function loadAdminProductsList(forceRefresh) {
 
     for (var i = 0; i < items.length; i++) {
       var p = items[i];
+      var vars = Array.isArray(p.varianUkuran) ? p.varianUkuran : [];
+      var priceDisplay = vars.length > 0 ? ('Mulai ' + formatRupiah(p.harga)) : formatRupiah(p.harga);
+      var varInfo = vars.length > 0 ? (' &bull; ' + vars.length + ' ukuran') : '';
       h += '<tr>';
       h += '<td><img src="' + esc(p.fotoUrl || getPlaceholderImg()) + '" alt="' + esc(p.nama) + '" class="thumb-sm" onerror="this.src=\'' + esc(getPlaceholderImg()) + '\'"></td>';
       h += '<td><div style="font-weight:700;">' + esc(p.nama) + '</div><span class="cell-mono cell-sub">' + esc(p.id) + (p.unggulan ? ' &bull; Unggulan' : '') + '</span></td>';
       h += '<td><div>' + esc(p.kategori) + '</div><span class="cell-sub">' + esc(p.tipe) + '</span></td>';
-      h += '<td><div style="font-weight:700;">' + esc(formatRupiah(p.harga)) + '</div><span class="cell-sub">Stok: ' + p.stok + '</span></td>';
+      h += '<td><div style="font-weight:700;">' + esc(priceDisplay) + '</div><span class="cell-sub">Stok: ' + p.stok + varInfo + '</span></td>';
       h += '<td><span class="badge ' + statusBadgeClass(p.status) + '">' + esc(p.status) + '</span></td>';
       h += '<td><div class="action-btns">';
       h += '<button type="button" class="mini-btn" data-edit-prod="' + i + '">' + icon('edit', 14) + ' Edit</button>';
@@ -288,8 +291,9 @@ async function loadAdminProductsList(forceRefresh) {
 function openProductModal(product, onSaved) {
   var root = document.getElementById('dialog-modal-root');
   var isEdit = Boolean(product && product.id);
-  var p = product || { id: '', nama: '', kategori: 'Birthday Cake', deskripsi: '', harga: '', stok: 10, tipe: 'Ready Stock', fotoUrl: '', unggulan: false, status: 'Aktif' };
+  var p = product || { id: '', nama: '', kategori: 'Birthday Cake', deskripsi: '', harga: '', stok: 10, tipe: 'Ready Stock', fotoUrl: '', unggulan: false, status: 'Aktif', varianUkuran: [] };
   var fotoBase64 = '';
+  var variants = Array.isArray(p.varianUkuran) ? p.varianUkuran.map(function (v) { return { ukuran: v.ukuran || '', harga: v.harga || '' }; }) : [];
 
   var html = '<div class="modal-backdrop" id="prod-modal-bg"><div class="dialog-modal">';
   html += '<div class="receipt-modal-head"><span class="receipt-modal-title">' + (isEdit ? ('Edit Produk (' + esc(p.id) + ')') : 'Tambah Produk Baru') + '</span><button type="button" class="modal-close-btn" id="btn-close-pmod">' + icon('close', 20) + '</button></div>';
@@ -298,8 +302,15 @@ function openProductModal(product, onSaved) {
   html += '<div class="form-group full"><label class="form-label">Nama Produk *</label><input type="text" id="pm-nama" class="form-input" value="' + esc(p.nama) + '" required></div>';
   html += '<div class="form-group"><label class="form-label">Kategori *</label><input type="text" id="pm-kat" class="form-input" value="' + esc(p.kategori) + '" placeholder="Birthday Cake, Cupcake, Bento Cake..." required></div>';
   html += '<div class="form-group"><label class="form-label">Tipe Ketersediaan</label><select id="pm-tipe" class="form-select"><option value="Ready Stock"' + (p.tipe === 'Ready Stock' ? ' selected' : '') + '>Ready Stock</option><option value="Pre-Order"' + (p.tipe === 'Pre-Order' ? ' selected' : '') + '>Pre-Order</option></select></div>';
-  html += '<div class="form-group"><label class="form-label">Harga (Rp) *</label><input type="number" id="pm-harga" class="form-input" value="' + esc(p.harga) + '" min="0" required></div>';
+  html += '<div class="form-group"><label class="form-label">Harga Dasar (Rp) *</label><input type="number" id="pm-harga" class="form-input" value="' + esc(p.harga) + '" min="0" required><span class="form-hint">Otomatis mengikuti harga terendah jika pakai ukuran</span></div>';
   html += '<div class="form-group"><label class="form-label">Stok *</label><input type="number" id="pm-stok" class="form-input" value="' + esc(p.stok) + '" min="0" required></div>';
+  html += '<div class="form-group full"><div class="admin-variant-box">';
+  html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">';
+  html += '<div><div class="form-label" style="margin:0;">Pilihan Ukuran &amp; Harga Berbeda (Opsional)</div><span class="form-hint">Kosongkan jika produk hanya memiliki 1 harga tetap.</span></div>';
+  html += '<button type="button" class="mini-btn primary" id="pm-add-variant">' + icon('plus', 13) + ' Tambah Ukuran</button>';
+  html += '</div>';
+  html += '<div id="pm-variants-list"></div>';
+  html += '</div></div>';
   html += '<div class="form-group"><label class="form-label">Status</label><select id="pm-status" class="form-select"><option value="Aktif"' + (p.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option value="Nonaktif"' + (p.status === 'Nonaktif' ? ' selected' : '') + '>Nonaktif</option></select></div>';
   html += '<div class="form-group" style="justify-content:center;"><label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;cursor:pointer;margin-top:20px;"><input type="checkbox" id="pm-unggulan"' + (p.unggulan ? ' checked' : '') + '> Tampilkan di Home Page</label></div>';
   html += '<div class="form-group full"><label class="form-label">Deskripsi Singkat</label><textarea id="pm-desc" class="form-textarea">' + esc(p.deskripsi) + '</textarea></div>';
@@ -314,6 +325,67 @@ function openProductModal(product, onSaved) {
   html += '</form></div></div>';
 
   root.innerHTML = html;
+
+  function renderVariantRows() {
+    var slot = document.getElementById('pm-variants-list');
+    if (!slot) return;
+    if (variants.length === 0) {
+      slot.innerHTML = '<div class="form-hint" style="padding:4px 0;">Belum ada varian ukuran (menggunakan 1 harga dasar di atas).</div>';
+      return;
+    }
+    var vh = '';
+    for (var i = 0; i < variants.length; i++) {
+      vh += '<div class="admin-variant-row">';
+      vh += '<input type="text" class="form-input pm-var-uk" data-vidx="' + i + '" value="' + esc(variants[i].ukuran) + '" placeholder="Ukuran (mis. 14 cm / 2 Tingkat)" required>';
+      vh += '<input type="number" class="form-input pm-var-hg" data-vidx="' + i + '" value="' + esc(variants[i].harga) + '" placeholder="Harga (Rp)" min="0" required>';
+      vh += '<button type="button" class="mini-btn danger pm-var-del" data-vidx="' + i + '" title="Hapus ukuran">' + icon('trash', 13) + '</button>';
+      vh += '</div>';
+    }
+    slot.innerHTML = vh;
+
+    var ukInputs = slot.querySelectorAll('.pm-var-uk');
+    for (var u = 0; u < ukInputs.length; u++) {
+      ukInputs[u].addEventListener('input', function (ev) {
+        var idx = parseInt(ev.currentTarget.getAttribute('data-vidx'), 10);
+        variants[idx].ukuran = ev.currentTarget.value;
+      });
+    }
+    var hgInputs = slot.querySelectorAll('.pm-var-hg');
+    for (var g = 0; g < hgInputs.length; g++) {
+      hgInputs[g].addEventListener('input', function (ev) {
+        var idx = parseInt(ev.currentTarget.getAttribute('data-vidx'), 10);
+        variants[idx].harga = ev.currentTarget.value;
+        syncLowestPrice();
+      });
+    }
+    var delBtns = slot.querySelectorAll('.pm-var-del');
+    for (var d = 0; d < delBtns.length; d++) {
+      delBtns[d].addEventListener('click', function (ev) {
+        var idx = parseInt(ev.currentTarget.getAttribute('data-vidx'), 10);
+        variants.splice(idx, 1);
+        renderVariantRows();
+        syncLowestPrice();
+      });
+    }
+  }
+
+  function syncLowestPrice() {
+    var nums = [];
+    for (var i = 0; i < variants.length; i++) {
+      var n = Number(variants[i].harga);
+      if (variants[i].harga !== '' && !isNaN(n) && n >= 0) nums.push(n);
+    }
+    if (nums.length > 0) {
+      document.getElementById('pm-harga').value = String(Math.min.apply(null, nums));
+    }
+  }
+
+  renderVariantRows();
+
+  document.getElementById('pm-add-variant').addEventListener('click', function () {
+    variants.push({ ukuran: '', harga: document.getElementById('pm-harga').value || '' });
+    renderVariantRows();
+  });
 
   var closeFn = function () { root.innerHTML = ''; };
   document.getElementById('btn-close-pmod').addEventListener('click', closeFn);
@@ -342,6 +414,15 @@ function openProductModal(product, onSaved) {
 
   document.getElementById('prod-modal-form').addEventListener('submit', async function (ev) {
     ev.preventDefault();
+    var cleanVariants = [];
+    for (var v = 0; v < variants.length; v++) {
+      var uk = String(variants[v].ukuran || '').trim();
+      var hg = Number(variants[v].harga);
+      if (uk && !isNaN(hg) && hg >= 0) {
+        cleanVariants.push({ ukuran: uk, harga: hg });
+      }
+    }
+
     var btn = document.getElementById('btn-save-pmod');
     btn.disabled = true;
     btn.textContent = 'Menyimpan...';
@@ -357,7 +438,8 @@ function openProductModal(product, onSaved) {
         unggulan: document.getElementById('pm-unggulan').checked,
         deskripsi: document.getElementById('pm-desc').value.trim(),
         fotoUrl: p.fotoUrl,
-        fotoBase64: fotoBase64
+        fotoBase64: fotoBase64,
+        varianUkuran: cleanVariants
       });
       showToast('Produk berhasil disimpan!', 'success');
       closeFn();

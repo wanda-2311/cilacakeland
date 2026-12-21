@@ -28,7 +28,8 @@ var COL_PRODUK = {
   UNGGULAN: 8,
   STATUS: 9,
   CREATED_AT: 10,
-  UPDATED_AT: 11
+  UPDATED_AT: 11,
+  VARIAN_UKURAN: 12
 };
 
 var COL_PESANAN = {
@@ -422,9 +423,10 @@ function createOrder_(payload) {
     var zoneSheet = ss.getSheetByName(SHEET_NAMES.ZONA_ONGKIR);
     var settings = readSettingsMap_();
 
-    // Petakan produk dari database (harga & stok riil)
+    // Petakan produk dari database (harga, varian ukuran & stok riil)
     var prodLastRow = prodSheet.getLastRow();
-    var prodValues = prodLastRow > 1 ? prodSheet.getRange(2, 1, prodLastRow - 1, 12).getValues() : [];
+    var prodColCount = Math.max(13, prodSheet.getLastColumn());
+    var prodValues = prodLastRow > 1 ? prodSheet.getRange(2, 1, prodLastRow - 1, prodColCount).getValues() : [];
     var prodIndexById = {};
     for (var p = 0; p < prodValues.length; p++) {
       prodIndexById[String(prodValues[p][COL_PRODUK.ID])] = p;
@@ -436,6 +438,7 @@ function createOrder_(payload) {
     for (var i = 0; i < reqItems.length; i++) {
       var reqItem = reqItems[i];
       var pid = String(reqItem.id || '').trim();
+      var reqUkuran = String(reqItem.ukuran || '').trim();
       var qty = parseInt(reqItem.qty, 10) || 0;
       if (qty <= 0) continue;
 
@@ -452,13 +455,32 @@ function createOrder_(payload) {
         throw new Error('Stok "' + row[COL_PRODUK.NAMA] + '" tersisa ' + currentStock + ', tidak cukup untuk jumlah ' + qty + '.');
       }
 
+      var variants = parseVarianUkuran_(row[COL_PRODUK.VARIAN_UKURAN]);
       var price = Number(row[COL_PRODUK.HARGA]) || 0;
+      var itemLabel = String(row[COL_PRODUK.NAMA]);
+
+      if (variants.length > 0) {
+        var matchedVar = null;
+        for (var v = 0; v < variants.length; v++) {
+          if (variants[v].ukuran === reqUkuran) {
+            matchedVar = variants[v];
+            break;
+          }
+        }
+        if (!matchedVar) {
+          throw new Error('Pilih ukuran yang valid untuk "' + row[COL_PRODUK.NAMA] + '".');
+        }
+        price = Number(matchedVar.harga) || 0;
+        itemLabel = String(row[COL_PRODUK.NAMA]) + ' (' + matchedVar.ukuran + ')';
+      }
+
       subtotal += price * qty;
       prodValues[idx][COL_PRODUK.STOK] = currentStock - qty;
 
       verifiedItems.push({
         id: pid,
-        nama: String(row[COL_PRODUK.NAMA]),
+        nama: itemLabel,
+        ukuran: reqUkuran,
         qty: qty,
         harga: price
       });
@@ -848,10 +870,20 @@ function adminSaveProduct_(payload) {
   var unggulan = Boolean(payload.unggulan);
   var status = String(payload.status || 'Aktif').trim();
   var fotoUrl = String(payload.fotoUrl || '').trim();
+  var cleanVariants = sanitizeVarianUkuran_(payload.varianUkuran);
 
   if (!nama) throw new Error('Nama produk wajib diisi.');
+  if (cleanVariants.length > 0) {
+    var minPrice = cleanVariants[0].harga;
+    for (var mv = 1; mv < cleanVariants.length; mv++) {
+      if (cleanVariants[mv].harga < minPrice) minPrice = cleanVariants[mv].harga;
+    }
+    harga = minPrice;
+  }
   if (isNaN(harga) || harga < 0) throw new Error('Harga produk tidak valid.');
   if (isNaN(stok) || stok < 0) stok = 0;
+
+  var varianJson = cleanVariants.length > 0 ? JSON.stringify(cleanVariants) : '';
 
   if (payload.fotoBase64) {
     fotoUrl = uploadImageToDrive_(payload.fotoBase64, 'produk-' + Date.now() + '.jpg', 'PRD');
@@ -861,6 +893,10 @@ function adminSaveProduct_(payload) {
   lock.waitLock(15000);
   try {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.PRODUK);
+    if (sheet.getLastColumn() < 13) {
+      sheet.getRange(1, 13).setValue('VarianUkuranJSON');
+      styleHeaderRow_(sheet, 13);
+    }
     var nowIso = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ss+07:00");
 
     if (id) {
@@ -879,7 +915,8 @@ function adminSaveProduct_(payload) {
             unggulan,
             status,
             rows[i][COL_PRODUK.CREATED_AT] || nowIso,
-            nowIso
+            nowIso,
+            varianJson
           ];
           sheet.getRange(i + 2, 1, 1, updatedRow.length).setValues([updatedRow]);
           return mapProductRow_(updatedRow);
@@ -900,7 +937,8 @@ function adminSaveProduct_(payload) {
         unggulan,
         status,
         nowIso,
-        nowIso
+        nowIso,
+        varianJson
       ];
       sheet.appendRow(newRow);
       return mapProductRow_(newRow);
@@ -1463,6 +1501,38 @@ function uploadImageToDrive_(base64Input, fileName, prefix) {
   return 'https://lh3.googleusercontent.com/d/' + file.getId();
 }
 
+function parseVarianUkuran_(raw) {
+  if (!raw) return [];
+  try {
+    var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!Array.isArray(parsed)) return [];
+    var out = [];
+    for (var i = 0; i < parsed.length; i++) {
+      var uk = String((parsed[i] && parsed[i].ukuran) || '').trim();
+      var hg = Number(parsed[i] && parsed[i].harga);
+      if (uk && !isNaN(hg) && hg >= 0) {
+        out.push({ ukuran: uk, harga: hg });
+      }
+    }
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+function sanitizeVarianUkuran_(arr) {
+  if (!Array.isArray(arr)) return [];
+  var out = [];
+  for (var i = 0; i < arr.length; i++) {
+    var uk = sanitizeCell_(arr[i] && arr[i].ukuran);
+    var hg = Number(arr[i] && arr[i].harga);
+    if (uk && !isNaN(hg) && hg >= 0) {
+      out.push({ ukuran: uk, harga: hg });
+    }
+  }
+  return out;
+}
+
 function mapProductRow_(row) {
   return {
     id: String(row[COL_PRODUK.ID] || ''),
@@ -1476,7 +1546,8 @@ function mapProductRow_(row) {
     unggulan: row[COL_PRODUK.UNGGULAN] === true || String(row[COL_PRODUK.UNGGULAN]).toUpperCase() === 'TRUE',
     status: String(row[COL_PRODUK.STATUS] || 'Aktif'),
     createdAt: String(row[COL_PRODUK.CREATED_AT] || ''),
-    updatedAt: String(row[COL_PRODUK.UPDATED_AT] || '')
+    updatedAt: String(row[COL_PRODUK.UPDATED_AT] || ''),
+    varianUkuran: parseVarianUkuran_(row[COL_PRODUK.VARIAN_UKURAN])
   };
 }
 

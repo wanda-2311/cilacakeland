@@ -27,16 +27,20 @@ export function openCartDrawer(navigate) {
     } else {
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
+        var itemKey = it.cartKey || (it.id + '::' + (it.ukuran || ''));
         bodyHtml += '<div class="cart-item">';
         bodyHtml += '<img src="' + esc(it.fotoUrl || getPlaceholderImg()) + '" alt="' + esc(it.nama) + '" class="cart-item-img" onerror="this.src=\'' + esc(getPlaceholderImg()) + '\'">';
         bodyHtml += '<div class="cart-item-info">';
         bodyHtml += '<div style="font-weight:700;font-size:14px;">' + esc(it.nama) + '</div>';
+        if (it.ukuran) {
+          bodyHtml += '<div style="font-size:12px;color:var(--cocoa-600);margin-top:1px;">Ukuran: <strong>' + esc(it.ukuran) + '</strong></div>';
+        }
         bodyHtml += '<div style="font-size:13px;color:var(--pink-600);font-weight:700;">' + esc(formatRupiah(it.harga)) + '</div>';
         bodyHtml += '<div class="cart-qty-ctrl">';
-        bodyHtml += '<button type="button" class="qty-btn" data-qty-minus="' + esc(it.id) + '">' + icon('minus', 14) + '</button>';
+        bodyHtml += '<button type="button" class="qty-btn" data-qty-minus="' + esc(itemKey) + '">' + icon('minus', 14) + '</button>';
         bodyHtml += '<span style="font-weight:700;min-width:22px;text-align:center;">' + it.qty + '</span>';
-        bodyHtml += '<button type="button" class="qty-btn" data-qty-plus="' + esc(it.id) + '">' + icon('plus', 14) + '</button>';
-        bodyHtml += '<button type="button" class="qty-btn" style="margin-left:auto;color:var(--danger-text);" data-qty-del="' + esc(it.id) + '" title="Hapus">' + icon('trash', 14) + '</button>';
+        bodyHtml += '<button type="button" class="qty-btn" data-qty-plus="' + esc(itemKey) + '">' + icon('plus', 14) + '</button>';
+        bodyHtml += '<button type="button" class="qty-btn" style="margin-left:auto;color:var(--danger-text);" data-qty-del="' + esc(itemKey) + '" title="Hapus">' + icon('trash', 14) + '</button>';
         bodyHtml += '</div>';
         bodyHtml += '</div>';
         bodyHtml += '</div>';
@@ -228,8 +232,9 @@ export function renderCheckoutPage(container, navigate) {
     var listHtml = '';
     for (var i = 0; i < state.cart.length; i++) {
       var it = state.cart[i];
+      var labelNama = it.ukuran ? (it.nama + ' (' + it.ukuran + ')') : it.nama;
       listHtml += '<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--pink-100);font-size:13.5px;">';
-      listHtml += '<span><strong>' + it.qty + 'x</strong> ' + esc(it.nama) + '</span>';
+      listHtml += '<span><strong>' + it.qty + 'x</strong> ' + esc(labelNama) + '</span>';
       listHtml += '<span style="font-weight:700;white-space:nowrap;">' + esc(formatRupiah(it.qty * it.harga)) + '</span>';
       listHtml += '</div>';
     }
@@ -325,7 +330,7 @@ export function renderCheckoutPage(container, navigate) {
         metodeBayar: formState.metodeBayar,
         buktiBayarBase64: formState.buktiBayarBase64,
         catatan: catatan,
-        items: state.cart.map(function (c) { return { id: c.id, qty: c.qty }; })
+        items: state.cart.map(function (c) { return { id: c.id, ukuran: c.ukuran || '', qty: c.qty }; })
       });
 
       clearCart();
