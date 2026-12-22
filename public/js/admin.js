@@ -829,10 +829,29 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
     var allRefs = master.customRefs || [];
     var regularSizes = [];
     var customSizes = [];
+    var activeRegular = [];
+    var activeCustom = [];
+    var activeRasa = [];
     for (var i = 0; i < allRefs.length; i++) {
-      if (allRefs[i].tipe === 'UkuranProduk') regularSizes.push(allRefs[i]);
-      else if (allRefs[i].tipe === 'Ukuran') customSizes.push(allRefs[i]);
+      var refItem = allRefs[i];
+      var tipeStr = String(refItem.tipe || '').trim();
+      var isAct = String(refItem.status || '') === 'Aktif';
+      if (tipeStr === 'UkuranProduk') {
+        regularSizes.push(refItem);
+        if (isAct) activeRegular.push(refItem);
+      } else if (tipeStr === 'Ukuran') {
+        customSizes.push(refItem);
+        if (isAct) activeCustom.push(refItem);
+      } else if (tipeStr === 'Rasa' && isAct) {
+        activeRasa.push(refItem);
+      }
     }
+    // Sinkronkan langsung ke state storefront agar Checkout & Custom langsung membaca data terbaru (0 detik)
+    state.customRefs = {
+      Ukuran: activeCustom,
+      Rasa: activeRasa,
+      UkuranProduk: activeRegular
+    };
 
     function buildSizeCard(title, desc, btnId, btnLabel, list, prefix) {
       var c = '<div class="card" style="margin-bottom:20px;">';

@@ -147,8 +147,12 @@ export function renderCheckoutPage(container, navigate) {
 
   // 1. Pesanan & Pilihan Ukuran
   html += '<div class="card">';
-  html += '<h2 class="card-title">1. Pesanan &amp; Pilihan Ukuran</h2>';
-  html += '<p class="form-hint" style="margin-top:-8px;margin-bottom:14px;">Pilih atau sesuaikan ukuran kue dan jumlah pesanan Anda sebelum checkout.</p>';
+  html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">';
+  html += '<h2 class="card-title" style="margin:0;">1. Pesanan &amp; Pilihan Ukuran</h2>';
+  html += '<button type="button" class="mini-btn" id="chk-btn-refresh-sizes">' + icon('refresh', 13) + ' Segarkan Ukuran</button>';
+  html += '</div>';
+  html += '<p class="form-hint" style="margin-bottom:14px;">Pilih atau sesuaikan ukuran kue dan jumlah pesanan Anda sebelum checkout.</p>';
+  html += '<div id="chk-size-notice"></div>';
   html += '<div id="chk-editable-items"></div>';
   html += '</div>';
 
@@ -232,6 +236,8 @@ export function renderCheckoutPage(container, navigate) {
   var dd = String(today.getDate()).padStart(2, '0');
   document.getElementById('chk-tgl').value = yyyy + '-' + mm + '-' + dd;
 
+  var sizeSyncState = { loading: false, backendOutdated: false };
+
   function getMasterSizes() {
     var list = (state.customRefs && Array.isArray(state.customRefs.UkuranProduk)) ? state.customRefs.UkuranProduk : [];
     var out = [];
@@ -239,6 +245,16 @@ export function renderCheckoutPage(container, navigate) {
       out.push({ ukuran: list[i].nama, harga: Number(list[i].harga) || 0 });
     }
     return out;
+  }
+
+  function renderSizeNotice() {
+    var noticeSlot = document.getElementById('chk-size-notice');
+    if (!noticeSlot) return;
+    if (sizeSyncState.backendOutdated) {
+      noticeSlot.innerHTML = '<div class="notice-box" style="margin-bottom:12px;border-color:var(--warning-border);background:var(--warning-bg);color:var(--warning-text);"><strong>Sinkronisasi Backend Diperlukan:</strong> Apps Script Web App Anda masih menjalankan versi lama sebelum pemisahan <code>UkuranProduk</code>. Silakan update <code>code.gs</code> lalu pilih <strong>Deploy &rarr; Manage deployments &rarr; Edit &rarr; New version &rarr; Deploy</strong> agar daftar ukuran dari Admin tampil di sini.</div>';
+    } else {
+      noticeSlot.innerHTML = '';
+    }
   }
 
   function renderEditableItems() {
@@ -249,6 +265,7 @@ export function renderCheckoutPage(container, navigate) {
       return;
     }
 
+    renderSizeNotice();
     var masterSizes = getMasterSizes();
     var ih = '';
     for (var i = 0; i < state.cart.length; i++) {
@@ -267,23 +284,22 @@ export function renderCheckoutPage(container, navigate) {
       ih += '<div style="font-weight:800;font-size:14px;color:var(--pink-600);white-space:nowrap;">' + esc(formatRupiah(it.qty * it.harga)) + '</div>';
       ih += '</div>';
 
-      if (sizeList.length > 0) {
-        ih += '<div style="margin-top:8px;">';
-        ih += '<label class="form-label" style="font-size:12.5px;margin-bottom:5px;display:block;">Ukuran / Diameter Kue *</label>';
-        ih += '<select class="form-select chk-size-select" data-cart-key="' + esc(key) + '">';
-        if (!useOwn) {
-          var stdSel = !it.ukuran ? ' selected' : '';
-          ih += '<option value=""' + stdSel + '>Ukuran Standar Produk (' + esc(formatRupiah(basePrice)) + ')</option>';
-        }
-        for (var v = 0; v < sizeList.length; v++) {
-          var sel = sizeList[v].ukuran === it.ukuran ? ' selected' : '';
-          ih += '<option value="' + esc(sizeList[v].ukuran) + '"' + sel + '>' + esc(sizeList[v].ukuran) + ' (' + esc(formatRupiah(sizeList[v].harga)) + ')</option>';
-        }
-        ih += '</select>';
-        ih += '</div>';
-      } else {
-        ih += '<div class="form-hint" style="margin-top:2px;">Harga satuan: ' + esc(formatRupiah(it.harga)) + '</div>';
+      ih += '<div style="margin-top:8px;">';
+      ih += '<label class="form-label" style="font-size:12.5px;margin-bottom:5px;display:block;">Ukuran / Diameter Kue *</label>';
+      ih += '<select class="form-select chk-size-select" data-cart-key="' + esc(key) + '">';
+      if (!useOwn) {
+        var stdSel = !it.ukuran ? ' selected' : '';
+        ih += '<option value=""' + stdSel + '>Ukuran Standar Produk (' + esc(formatRupiah(basePrice)) + ')</option>';
       }
+      for (var v = 0; v < sizeList.length; v++) {
+        var sel = sizeList[v].ukuran === it.ukuran ? ' selected' : '';
+        ih += '<option value="' + esc(sizeList[v].ukuran) + '"' + sel + '>' + esc(sizeList[v].ukuran) + ' (' + esc(formatRupiah(sizeList[v].harga)) + ')</option>';
+      }
+      ih += '</select>';
+      if (sizeList.length === 0) {
+        ih += '<div class="form-hint" style="margin-top:4px;">' + (sizeSyncState.loading ? 'Menyinkronkan daftar ukuran dari Admin...' : 'Belum ada ukuran tambahan di Admin (Tab Ukuran &amp; Harga &rarr; Produk Biasa).') + '</div>';
+      }
+      ih += '</div>';
 
       ih += '<div class="cart-qty-ctrl" style="margin-top:10px;">';
       ih += '<button type="button" class="qty-btn chk-qty-minus" data-cart-key="' + esc(key) + '">' + icon('minus', 14) + '</button>';
@@ -356,23 +372,58 @@ export function renderCheckoutPage(container, navigate) {
     if (qrisAmt) qrisAmt.textContent = formatRupiah(total);
   }
 
+  async function refreshCheckoutSizes(force) {
+    if (!isApiConfigured()) return;
+    sizeSyncState.loading = true;
+    renderEditableItems();
+    try {
+      var results = await Promise.all([
+        apiCached('init', 'getStorefrontInit', {}, force),
+        apiCached('products:all-checkout', 'getProducts', { page: 1, limit: 50 }, force)
+      ]);
+      var initData = results[0];
+      var prodData = results[1];
+      if (initData && initData.customRefs) {
+        var hasKey = Object.prototype.hasOwnProperty.call(initData.customRefs, 'UkuranProduk');
+        sizeSyncState.backendOutdated = !hasKey;
+        state.customRefs = {
+          Ukuran: initData.customRefs.Ukuran || [],
+          Rasa: initData.customRefs.Rasa || [],
+          UkuranProduk: initData.customRefs.UkuranProduk || []
+        };
+      }
+      if (prodData && Array.isArray(prodData.items)) {
+        syncCartVariantsFromProducts(prodData.items);
+      }
+    } catch (err) {
+      // Abaikan error sementara, tetap tampilkan data lokal
+    } finally {
+      sizeSyncState.loading = false;
+      renderEditableItems();
+      renderSummary();
+    }
+  }
+
   // Sinkronkan daftar varian ukuran untuk item yang mungkin berasal dari keranjang lama
   syncCartVariantsFromProducts(state.featuredProducts || []);
   renderEditableItems();
   renderSummary();
 
-  var needsHydrate = state.cart.some(function (it) {
+  var btnRefSizes = document.getElementById('chk-btn-refresh-sizes');
+  if (btnRefSizes) {
+    btnRefSizes.addEventListener('click', function () {
+      invalidateCache('init');
+      invalidateCache('products:all-checkout');
+      refreshCheckoutSizes(true);
+      showToast('Menyegarkan daftar ukuran dari Google Sheets...', '');
+    });
+  }
+
+  var needsSizes = getMasterSizes().length === 0 || state.cart.some(function (it) {
     return !Array.isArray(it.varianUkuran) || it.varianUkuran.length === 0;
   });
-  if (needsHydrate && isApiConfigured()) {
-    apiCached('products:all-checkout', 'getProducts', { page: 1, limit: 50 }, false)
-      .then(function (data) {
-        if (data && Array.isArray(data.items) && syncCartVariantsFromProducts(data.items)) {
-          renderEditableItems();
-          renderSummary();
-        }
-      })
-      .catch(function () {});
+  if (needsSizes && isApiConfigured()) {
+    refreshCheckoutSizes(getMasterSizes().length === 0);
   }
 
   // Toggle Pick Up / Delivery

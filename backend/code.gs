@@ -294,11 +294,12 @@ function getStorefrontInit_() {
   var refRows = getDataRows_(SHEET_NAMES.HARGA_CUSTOM);
   var customRefs = { Ukuran: [], Rasa: [], Isian: [], UkuranProduk: [] };
   for (var r = 0; r < refRows.length; r++) {
-    if (String(refRows[r][COL_HARGA_CUSTOM.STATUS]) !== 'Aktif') continue;
+    if (String(refRows[r][COL_HARGA_CUSTOM.STATUS] || '').trim() !== 'Aktif') continue;
     var refObj = mapCustomRefRow_(refRows[r]);
-    if (customRefs[refObj.tipe]) {
-      customRefs[refObj.tipe].push(refObj);
-    }
+    var tipeKey = String(refObj.tipe || '').trim();
+    if (!tipeKey) continue;
+    if (!customRefs[tipeKey]) customRefs[tipeKey] = [];
+    customRefs[tipeKey].push(refObj);
   }
 
   return {
@@ -437,10 +438,11 @@ function createOrder_(payload) {
     var masterSizeMap = {};
     for (var mr = 0; mr < masterRefRows.length; mr++) {
       if (
-        String(masterRefRows[mr][COL_HARGA_CUSTOM.STATUS]) === 'Aktif' &&
-        String(masterRefRows[mr][COL_HARGA_CUSTOM.TIPE]) === 'UkuranProduk'
+        String(masterRefRows[mr][COL_HARGA_CUSTOM.STATUS] || '').trim() === 'Aktif' &&
+        String(masterRefRows[mr][COL_HARGA_CUSTOM.TIPE] || '').trim() === 'UkuranProduk'
       ) {
-        masterSizeMap[String(masterRefRows[mr][COL_HARGA_CUSTOM.NAMA])] = Number(masterRefRows[mr][COL_HARGA_CUSTOM.HARGA]) || 0;
+        var mName = String(masterRefRows[mr][COL_HARGA_CUSTOM.NAMA] || '').trim();
+        if (mName) masterSizeMap[mName] = Number(masterRefRows[mr][COL_HARGA_CUSTOM.HARGA]) || 0;
       }
     }
 
