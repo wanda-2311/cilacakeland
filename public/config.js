@@ -8,7 +8,7 @@
  * 3. Simpan lalu push ke GitHub agar Vercel otomatis memperbarui aplikasi Anda.
  */
 window.CILA_CONFIG = {
-  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbz3KwzZXmnRoQrlJ0K4TKVPouxxtaIe4QJtyQdrLD3GsTCDaEPZaXagga9DNvahgKOg/exec',
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxgB5njQPCrkYRg22N-JpYJRnM9LUJOzndTyjaS5O3KBVkQxPFaa5O7pGeVU205BzYP/exec',
   STORE_NAME: 'Cila Cakeland',
   STORE_TAGLINE: 'Delicious homemade cake',
   DEFAULT_WA: '089607172329',
