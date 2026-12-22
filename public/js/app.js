@@ -185,7 +185,7 @@ async function loadStorefrontInit(forceRefresh) {
     state.categories = data.categories || [];
     state.testimonials = data.testimonials || [];
     state.zones = data.zones || [];
-    state.customRefs = data.customRefs || { Ukuran: [], Rasa: [], Isian: [] };
+    state.customRefs = data.customRefs || { Ukuran: [], Rasa: [], UkuranProduk: [] };
     state.initialized = true;
     updateStoreBranding();
     if (state.route === 'home' || state.route === 'custom' || state.route === 'checkout') {

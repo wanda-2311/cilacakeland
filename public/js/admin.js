@@ -820,41 +820,65 @@ function openCustomUpdateModal(c, onSaved) {
 }
 
 /* ============================================================================
- * TAB 3B: MASTER UKURAN & HARGA (Checkout & Custom Cake)
+ * TAB 3B: MASTER UKURAN & HARGA (Terpisah: Produk Biasa vs Custom Cake)
  * ============================================================================ */
 async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
   content.innerHTML = '<div class="card" style="text-align:center;padding:28px;">Memuat daftar ukuran &amp; harga...</div>';
   try {
     var master = await apiCached('admin:master', 'adminGetMasterData', {}, forceRefresh);
     var allRefs = master.customRefs || [];
-    var sizes = [];
+    var regularSizes = [];
+    var customSizes = [];
     for (var i = 0; i < allRefs.length; i++) {
-      if (allRefs[i].tipe === 'Ukuran') sizes.push(allRefs[i]);
+      if (allRefs[i].tipe === 'UkuranProduk') regularSizes.push(allRefs[i]);
+      else if (allRefs[i].tipe === 'Ukuran') customSizes.push(allRefs[i]);
     }
 
-    var h = '<div class="toolbar">';
-    h += '<div><h2 class="card-title" style="margin:0;">Master Ukuran &amp; Harga</h2><p class="form-hint" style="margin-top:2px;">Pilihan ukuran ini otomatis tampil di dropdown <strong>Checkout</strong> maupun <strong>Custom Cake</strong>.</p></div>';
-    h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-size">' + icon('plus', 15) + ' Tambah Ukuran &amp; Harga</button>';
-    h += '</div>';
-
-    if (sizes.length === 0) {
-      h += '<div class="empty-state"><h3>Belum Ada Pilihan Ukuran</h3><p>Klik "+ Tambah Ukuran &amp; Harga" untuk menambahkan daftar diameter/ukuran kue.</p></div>';
-    } else {
-      h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Nama Ukuran / Diameter</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
-      for (var s = 0; s < sizes.length; s++) {
-        var sz = sizes[s];
-        h += '<tr>';
-        h += '<td class="cell-mono">' + esc(sz.id) + '</td>';
-        h += '<td style="font-weight:700;">' + esc(sz.nama) + '</td>';
-        h += '<td style="font-weight:800;color:var(--cocoa-900);">' + esc(formatRupiah(sz.harga)) + '</td>';
-        h += '<td><span class="badge ' + statusBadgeClass(sz.status) + '">' + esc(sz.status) + '</span></td>';
-        h += '<td><div class="action-btns">';
-        h += '<button type="button" class="mini-btn" data-edit-size="' + s + '">' + icon('edit', 13) + ' Edit</button>';
-        h += '<button type="button" class="mini-btn danger" data-del-size="' + esc(sz.id) + '">' + icon('trash', 13) + '</button>';
-        h += '</div></td></tr>';
+    function buildSizeCard(title, desc, btnId, btnLabel, list, prefix) {
+      var c = '<div class="card" style="margin-bottom:20px;">';
+      c += '<div class="toolbar" style="margin-bottom:14px;">';
+      c += '<div><h2 class="card-title" style="margin:0;">' + esc(title) + '</h2><p class="form-hint" style="margin-top:2px;">' + desc + '</p></div>';
+      c += '<button type="button" class="btn btn-pink btn-sm" id="' + btnId + '">' + icon('plus', 15) + ' ' + esc(btnLabel) + '</button>';
+      c += '</div>';
+      if (list.length === 0) {
+        c += '<div class="empty-state" style="padding:26px 16px;"><h3>Belum Ada Daftar Ukuran</h3><p>Klik "' + esc(btnLabel) + '" untuk menambahkan pilihan ukuran beserta harganya.</p></div>';
+      } else {
+        c += '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Nama Ukuran / Diameter</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+        for (var s = 0; s < list.length; s++) {
+          var sz = list[s];
+          c += '<tr>';
+          c += '<td class="cell-mono">' + esc(sz.id) + '</td>';
+          c += '<td style="font-weight:700;">' + esc(sz.nama) + '</td>';
+          c += '<td style="font-weight:800;color:var(--cocoa-900);">' + esc(formatRupiah(sz.harga)) + '</td>';
+          c += '<td><span class="badge ' + statusBadgeClass(sz.status) + '">' + esc(sz.status) + '</span></td>';
+          c += '<td><div class="action-btns">';
+          c += '<button type="button" class="mini-btn" data-edit-' + prefix + '="' + s + '">' + icon('edit', 13) + ' Edit</button>';
+          c += '<button type="button" class="mini-btn danger" data-del-size="' + esc(sz.id) + '">' + icon('trash', 13) + '</button>';
+          c += '</div></td></tr>';
+        }
+        c += '</tbody></table></div>';
       }
-      h += '</tbody></table></div>';
+      c += '</div>';
+      return c;
     }
+
+    var h = '';
+    h += buildSizeCard(
+      'Ukuran & Harga — Produk Biasa (Checkout)',
+      'Hanya tampil pada dropdown <strong>Checkout Produk Biasa</strong> (terpisah dari Custom Cake).',
+      'adm-add-reg-size',
+      'Tambah Ukuran Produk Biasa',
+      regularSizes,
+      'regsize'
+    );
+    h += buildSizeCard(
+      'Ukuran & Harga — Custom Cake',
+      'Hanya tampil pada dropdown <strong>Request Custom Cake</strong> (terpisah dari Produk Biasa).',
+      'adm-add-cst-size',
+      'Tambah Ukuran Custom Cake',
+      customSizes,
+      'cstsize'
+    );
     content.innerHTML = h;
 
     var reloadSizes = function () {
@@ -864,15 +888,27 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
       renderAdminSizesTab(content, true, onSettingsUpdated);
     };
 
-    document.getElementById('adm-add-size').addEventListener('click', function () {
-      openCustomRefModal({ id: '', tipe: 'Ukuran', nama: '', harga: '', status: 'Aktif' }, reloadSizes);
+    document.getElementById('adm-add-reg-size').addEventListener('click', function () {
+      openCustomRefModal({ id: '', tipe: 'UkuranProduk', nama: '', harga: '', status: 'Aktif' }, reloadSizes, true);
     });
 
-    var eBtns = content.querySelectorAll('[data-edit-size]');
-    for (var e = 0; e < eBtns.length; e++) {
-      eBtns[e].addEventListener('click', function (ev) {
-        var idx = parseInt(ev.currentTarget.getAttribute('data-edit-size'), 10);
-        openCustomRefModal(sizes[idx], reloadSizes);
+    document.getElementById('adm-add-cst-size').addEventListener('click', function () {
+      openCustomRefModal({ id: '', tipe: 'Ukuran', nama: '', harga: '', status: 'Aktif' }, reloadSizes, true);
+    });
+
+    var eRegBtns = content.querySelectorAll('[data-edit-regsize]');
+    for (var er = 0; er < eRegBtns.length; er++) {
+      eRegBtns[er].addEventListener('click', function (ev) {
+        var idx = parseInt(ev.currentTarget.getAttribute('data-edit-regsize'), 10);
+        openCustomRefModal(regularSizes[idx], reloadSizes, true);
+      });
+    }
+
+    var eCstBtns = content.querySelectorAll('[data-edit-cstsize]');
+    for (var ec = 0; ec < eCstBtns.length; ec++) {
+      eCstBtns[ec].addEventListener('click', function (ev) {
+        var idx = parseInt(ev.currentTarget.getAttribute('data-edit-cstsize'), 10);
+        openCustomRefModal(customSizes[idx], reloadSizes, true);
       });
     }
 
@@ -1052,7 +1088,7 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tipe</th><th>Nama Pilihan</th><th>Harga Dasar / Tambahan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
     for (var r = 0; r < refs.length; r++) {
       var rf = refs[r];
-      if (rf.tipe === 'Isian') continue;
+      if (rf.tipe === 'Isian' || rf.tipe === 'UkuranProduk') continue;
       h += '<tr><td><span class="badge badge-pink">' + esc(rf.tipe) + '</span></td><td style="font-weight:700;">' + esc(rf.nama) + '</td><td>' + esc(formatRupiah(rf.harga)) + '</td>';
       h += '<td><span class="badge ' + statusBadgeClass(rf.status) + '">' + esc(rf.status) + '</span></td>';
       h += '<td><div class="action-btns"><button type="button" class="mini-btn" data-edit-ref="' + r + '">Edit</button><button type="button" class="mini-btn danger" data-del-ref="' + esc(rf.id) + '">Hapus</button></div></td></tr>';
@@ -1226,16 +1262,26 @@ function openTestiModal(item, onSaved) {
   });
 }
 
-function openCustomRefModal(item, onSaved) {
+function openCustomRefModal(item, onSaved, lockTipe) {
   var root = document.getElementById('dialog-modal-root');
   var r = item || { id: '', tipe: 'Ukuran', nama: '', harga: 0, status: 'Aktif' };
+  var titleLabel = r.tipe === 'UkuranProduk'
+    ? (r.id ? 'Edit Ukuran Produk Biasa' : 'Tambah Ukuran Produk Biasa')
+    : (r.tipe === 'Ukuran'
+      ? (r.id ? 'Edit Ukuran Custom Cake' : 'Tambah Ukuran Custom Cake')
+      : (r.id ? 'Edit Pilihan Custom' : 'Tambah Pilihan Custom'));
+
   var h = '<div class="modal-backdrop"><div class="dialog-modal">';
-  h += '<div class="receipt-modal-head"><span class="receipt-modal-title">' + (r.id ? 'Edit Pilihan Custom' : 'Tambah Pilihan Custom') + '</span><button type="button" class="modal-close-btn" id="btn-close-rm">' + icon('close', 20) + '</button></div>';
+  h += '<div class="receipt-modal-head"><span class="receipt-modal-title">' + esc(titleLabel) + '</span><button type="button" class="modal-close-btn" id="btn-close-rm">' + icon('close', 20) + '</button></div>';
   h += '<form id="rm-form"><div class="dialog-body">';
   h += '<div class="form-grid">';
-  h += '<div class="form-group"><label class="form-label">Tipe</label><select id="rm-tipe" class="form-select"><option value="Ukuran"' + (r.tipe === 'Ukuran' ? ' selected' : '') + '>Ukuran</option><option value="Rasa"' + (r.tipe === 'Rasa' ? ' selected' : '') + '>Rasa</option></select></div>';
-  h += '<div class="form-group"><label class="form-label">Harga (Rp)</label><input type="number" id="rm-harga" class="form-input" value="' + esc(r.harga) + '" min="0"></div>';
-  h += '<div class="form-group full"><label class="form-label">Nama Pilihan *</label><input type="text" id="rm-nama" class="form-input" value="' + esc(r.nama) + '" required></div>';
+  h += '<div class="form-group"><label class="form-label">Kategori Ukuran / Pilihan</label><select id="rm-tipe" class="form-select"' + (lockTipe ? ' disabled' : '') + '>';
+  h += '<option value="UkuranProduk"' + (r.tipe === 'UkuranProduk' ? ' selected' : '') + '>Ukuran Produk Biasa (Checkout)</option>';
+  h += '<option value="Ukuran"' + (r.tipe === 'Ukuran' ? ' selected' : '') + '>Ukuran Custom Cake</option>';
+  h += '<option value="Rasa"' + (r.tipe === 'Rasa' ? ' selected' : '') + '>Rasa Custom Cake</option>';
+  h += '</select></div>';
+  h += '<div class="form-group"><label class="form-label">Harga (Rp) *</label><input type="number" id="rm-harga" class="form-input" value="' + esc(r.harga) + '" min="0" required></div>';
+  h += '<div class="form-group full"><label class="form-label">Nama Ukuran / Pilihan *</label><input type="text" id="rm-nama" class="form-input" value="' + esc(r.nama) + '" placeholder="Contoh: Diameter 16 cm (2 Layer)" required></div>';
   h += '<div class="form-group full"><label class="form-label">Status</label><select id="rm-status" class="form-select"><option value="Aktif"' + (r.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option value="Nonaktif"' + (r.status === 'Nonaktif' ? ' selected' : '') + '>Nonaktif</option></select></div>';
   h += '</div></div><div class="dialog-foot"><button type="button" class="btn btn-outline btn-sm" id="btn-cancel-rm">Batal</button><button type="submit" class="btn btn-cocoa btn-sm">Simpan</button></div></form></div></div>';
   root.innerHTML = h;
@@ -1247,12 +1293,12 @@ function openCustomRefModal(item, onSaved) {
     try {
       await apiRequest('adminSaveCustomRef', {
         id: r.id,
-        tipe: document.getElementById('rm-tipe').value,
+        tipe: lockTipe ? r.tipe : document.getElementById('rm-tipe').value,
         nama: document.getElementById('rm-nama').value.trim(),
         harga: Number(document.getElementById('rm-harga').value) || 0,
         status: document.getElementById('rm-status').value
       });
-      showToast('Referensi harga custom disimpan!', 'success');
+      showToast('Daftar ukuran & harga berhasil disimpan!', 'success');
       closeFn();
       onSaved();
     } catch (err) {

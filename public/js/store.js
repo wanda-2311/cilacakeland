@@ -12,7 +12,7 @@ export var state = {
   categories: [],
   testimonials: [],
   zones: [],
-  customRefs: { Ukuran: [], Rasa: [], Isian: [] },
+  customRefs: { Ukuran: [], Rasa: [], UkuranProduk: [] },
   cart: loadCart(),
   adminToken: sessionStorage.getItem(ADMIN_TOKEN_KEY) || '',
   adminUser: sessionStorage.getItem(ADMIN_USER_KEY) || '',

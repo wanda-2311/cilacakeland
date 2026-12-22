@@ -268,7 +268,10 @@ function seedInitialRows_(sheet, sheetName) {
       ['REF-010', 'Isian', 'Whipped Cream Vanilla', 0, 'Aktif'],
       ['REF-011', 'Isian', 'Chocolate Ganache', 15000, 'Aktif'],
       ['REF-012', 'Isian', 'Strawberry Compote & Cream Cheese', 25000, 'Aktif'],
-      ['REF-013', 'Isian', 'Oreo Crumble Cream', 15000, 'Aktif']
+      ['REF-013', 'Isian', 'Oreo Crumble Cream', 15000, 'Aktif'],
+      ['REF-014', 'UkuranProduk', 'Diameter 14 cm', 145000, 'Aktif'],
+      ['REF-015', 'UkuranProduk', 'Diameter 16 cm', 185000, 'Aktif'],
+      ['REF-016', 'UkuranProduk', 'Diameter 18 cm', 235000, 'Aktif']
     ];
     sheet.getRange(2, 1, sampleRefs.length, sampleRefs[0].length).setValues(sampleRefs);
   }

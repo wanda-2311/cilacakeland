@@ -292,7 +292,7 @@ function getStorefrontInit_() {
   }
 
   var refRows = getDataRows_(SHEET_NAMES.HARGA_CUSTOM);
-  var customRefs = { Ukuran: [], Rasa: [], Isian: [] };
+  var customRefs = { Ukuran: [], Rasa: [], Isian: [], UkuranProduk: [] };
   for (var r = 0; r < refRows.length; r++) {
     if (String(refRows[r][COL_HARGA_CUSTOM.STATUS]) !== 'Aktif') continue;
     var refObj = mapCustomRefRow_(refRows[r]);
@@ -432,13 +432,13 @@ function createOrder_(payload) {
       prodIndexById[String(prodValues[p][COL_PRODUK.ID])] = p;
     }
 
-    // Master Daftar Ukuran & Harga (HargaCustomRef tipe 'Ukuran') untuk Checkout
+    // Master Daftar Ukuran & Harga khusus Produk Biasa (HargaCustomRef tipe 'UkuranProduk')
     var masterRefRows = getDataRows_(SHEET_NAMES.HARGA_CUSTOM);
     var masterSizeMap = {};
     for (var mr = 0; mr < masterRefRows.length; mr++) {
       if (
         String(masterRefRows[mr][COL_HARGA_CUSTOM.STATUS]) === 'Aktif' &&
-        String(masterRefRows[mr][COL_HARGA_CUSTOM.TIPE]) === 'Ukuran'
+        String(masterRefRows[mr][COL_HARGA_CUSTOM.TIPE]) === 'UkuranProduk'
       ) {
         masterSizeMap[String(masterRefRows[mr][COL_HARGA_CUSTOM.NAMA])] = Number(masterRefRows[mr][COL_HARGA_CUSTOM.HARGA]) || 0;
       }

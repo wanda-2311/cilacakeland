@@ -233,7 +233,7 @@ export function renderCheckoutPage(container, navigate) {
   document.getElementById('chk-tgl').value = yyyy + '-' + mm + '-' + dd;
 
   function getMasterSizes() {
-    var list = (state.customRefs && Array.isArray(state.customRefs.Ukuran)) ? state.customRefs.Ukuran : [];
+    var list = (state.customRefs && Array.isArray(state.customRefs.UkuranProduk)) ? state.customRefs.UkuranProduk : [];
     var out = [];
     for (var i = 0; i < list.length; i++) {
       out.push({ ukuran: list[i].nama, harga: Number(list[i].harga) || 0 });
