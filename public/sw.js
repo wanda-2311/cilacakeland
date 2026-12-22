@@ -1,10 +1,11 @@
 /* Cila Cakeland Service Worker — Offline App Shell & Static Caching */
-var CACHE_NAME = 'cila-cakeland-v12';
+var CACHE_NAME = 'cila-cakeland-v13';
 var SHELL_ASSETS = [
   '/',
   '/index.html',
   '/admin.html',
   '/manifest.json',
+  '/manifest-admin.json',
   '/config.js',
   '/css/tokens.css',
   '/css/main.css',

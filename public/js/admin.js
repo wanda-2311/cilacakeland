@@ -85,6 +85,7 @@ export function renderAdminPage(container, navigate, onSettingsUpdated) {
   html += '</div>';
 
   html += '<div class="topbar-right">';
+  html += '<button type="button" class="icon-btn" id="adm-btn-install" title="Install Aplikasi Admin di HP" style="' + (window.__cilaAdminInstallPrompt ? 'display:inline-flex;' : 'display:none;') + '">' + icon('phone', 17) + '</button>';
   html += '<button type="button" class="icon-btn" id="adm-btn-refresh" title="Refresh Data">' + icon('refresh', 17) + '</button>';
   html += '<button type="button" class="icon-btn" id="adm-btn-qris-bell" title="Pesanan Menunggu Verifikasi QRIS">' + icon('bell', 18) + '<span class="cart-badge hidden" id="adm-bell-badge">0</span></button>';
   html += '<button type="button" class="icon-btn" id="adm-btn-quick-settings" title="Pengaturan Toko">' + icon('settings', 18) + '</button>';
@@ -158,6 +159,18 @@ export function renderAdminPage(container, navigate, onSettingsUpdated) {
     showToast('Anda telah keluar dari Portal Admin.', '');
     renderAdminPage(container, navigate, onSettingsUpdated);
   });
+
+  var admInstallBtn = document.getElementById('adm-btn-install');
+  if (admInstallBtn) {
+    admInstallBtn.addEventListener('click', async function () {
+      var promptEv = window.__cilaAdminInstallPrompt;
+      if (!promptEv) return;
+      promptEv.prompt();
+      await promptEv.userChoice;
+      window.__cilaAdminInstallPrompt = null;
+      admInstallBtn.style.display = 'none';
+    });
+  }
 
   document.getElementById('adm-btn-refresh').addEventListener('click', function () {
     invalidateCache('admin:');

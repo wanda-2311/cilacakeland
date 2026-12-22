@@ -14,11 +14,17 @@
       "headers": [
         { "key": "Content-Type", "value": "application/manifest+json" }
       ]
+    },
+    {
+      "source": "/manifest-admin.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json" }
+      ]
     }
   ],
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/admin/(.*)", "destination": "/admin.html" },
-    { "source": "/((?!assets/|css/|js/|manifest\\.json|sw\\.js|config\\.js|admin\\.html).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|css/|js/|manifest\\.json|manifest-admin\\.json|sw\\.js|config\\.js|admin\\.html).*)", "destination": "/index.html" }
   ]
 }

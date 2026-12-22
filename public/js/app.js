@@ -232,8 +232,32 @@ function bootstrap() {
     if (evt === 'cart') updateCartBadge();
   });
 
+  // Pintu rahasia Admin untuk HP/PWA: ketuk logo Cila Cakeland 5x cepat berturut-turut
+  var secretTapCount = 0;
+  var secretTapTimer = null;
+
   // Delegasi klik navigasi header & footer
   document.addEventListener('click', function (ev) {
+    var brandEl = ev.target.closest('.brand-link');
+    if (brandEl) {
+      ev.preventDefault();
+      secretTapCount++;
+      clearTimeout(secretTapTimer);
+      if (secretTapCount >= 5) {
+        secretTapCount = 0;
+        showToast('Membuka Portal Admin...', 'success');
+        window.location.href = '/admin';
+        return;
+      }
+      secretTapTimer = setTimeout(function () {
+        secretTapCount = 0;
+      }, 1800);
+      if (state.route !== 'home') {
+        navigate('home');
+      }
+      return;
+    }
+
     var navEl = ev.target.closest('[data-nav]');
     if (navEl) {
       ev.preventDefault();

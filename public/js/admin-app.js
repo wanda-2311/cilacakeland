@@ -4,6 +4,21 @@ import { state } from './store.js';
 import { apiCached, isApiConfigured } from './api.js';
 import { renderAdminPage } from './admin.js';
 
+window.__cilaAdminInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', function (ev) {
+  ev.preventDefault();
+  window.__cilaAdminInstallPrompt = ev;
+  var btn = document.getElementById('adm-btn-install');
+  if (btn) btn.style.display = 'inline-flex';
+});
+
+function registerAdminPwa() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  }
+}
+
 async function loadBrandSettings() {
   if (!isApiConfigured()) return;
   try {
@@ -22,6 +37,7 @@ async function bootstrapAdminPortal() {
   var root = document.getElementById('admin-app-root');
   if (!root) return;
 
+  registerAdminPwa();
   await loadBrandSettings();
 
   renderAdminPage(root, function () {
