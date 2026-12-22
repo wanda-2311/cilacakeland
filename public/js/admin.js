@@ -1470,19 +1470,17 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     h += '<div class="form-group full"><label class="form-label">Alamat Pick Up Toko</label><input type="text" id="set-alamat" class="form-input" value="' + esc(s.AlamatToko || '') + '"></div>';
     h += '<div class="form-group full"><label class="form-label">Catatan Kaki Struk Transaksi</label><textarea id="set-struk" class="form-textarea">' + esc(s.CatatanStruk || '') + '</textarea></div>';
 
-    // Foto Banner Utama (Hero Home Page)
+    // Foto Banner Utama (Hero Home Page) — Auto-Upload 1 Langkah
     h += '<div class="form-group">';
-    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label class="form-label" for="set-hero-file" style="margin:0;">Foto Banner Utama (Hero Home Page)</label><button type="button" class="mini-btn" id="btn-reset-hero">Gunakan Bawaan</button></div>';
-    h += '<label class="upload-drop" for="set-hero-file">' + icon('upload', 18) + '<span style="font-size:12.5px;font-weight:700;">Klik untuk Ganti Foto Hero</span><span class="form-hint" id="set-hero-status">Disimpan otomatis ke Google Drive</span></label>';
-    h += '<input type="file" id="set-hero-file" accept="image/*" class="sr-only">';
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span class="form-label" style="margin:0;">Foto Banner Utama (Hero Home Page)</span><button type="button" class="mini-btn" id="btn-reset-hero">Gunakan Bawaan</button></div>';
+    h += '<label class="upload-drop" style="position:relative;">' + icon('upload', 18) + '<span style="font-size:12.5px;font-weight:700;">Klik untuk Pilih &amp; Simpan Foto Hero</span><span class="form-hint" id="set-hero-status">' + (s.HeroImageURL ? 'Foto kustom aktif di Google Drive' : 'Langsung tersimpan otomatis ke Google Drive') + '</span><input type="file" id="set-hero-file" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>';
     h += '<img id="set-hero-prev" class="upload-preview" src="' + esc(s.HeroImageURL || defaultHeroSrc) + '" alt="Preview Hero Home Page" style="max-height:170px;object-fit:cover;">';
     h += '</div>';
 
-    // Foto Lingkaran Tentang Kami (Home Page)
+    // Foto Lingkaran Tentang Kami (Home Page) — Auto-Upload 1 Langkah
     h += '<div class="form-group">';
-    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label class="form-label" for="set-about-file" style="margin:0;">Foto Tentang Kami (Lingkaran Home Page)</label><button type="button" class="mini-btn" id="btn-reset-about">Gunakan Bawaan</button></div>';
-    h += '<label class="upload-drop" for="set-about-file">' + icon('upload', 18) + '<span style="font-size:12.5px;font-weight:700;">Klik untuk Ganti Foto Lingkaran</span><span class="form-hint" id="set-about-status">Disimpan otomatis ke Google Drive</span></label>';
-    h += '<input type="file" id="set-about-file" accept="image/*" class="sr-only">';
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span class="form-label" style="margin:0;">Foto Tentang Kami (Lingkaran Home Page)</span><button type="button" class="mini-btn" id="btn-reset-about">Gunakan Bawaan</button></div>';
+    h += '<label class="upload-drop" style="position:relative;">' + icon('upload', 18) + '<span style="font-size:12.5px;font-weight:700;">Klik untuk Pilih &amp; Simpan Foto Lingkaran</span><span class="form-hint" id="set-about-status">' + (s.AboutImageURL ? 'Foto kustom aktif di Google Drive' : 'Langsung tersimpan otomatis ke Google Drive') + '</span><input type="file" id="set-about-file" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>';
     h += '<div style="display:flex;justify-content:center;margin-top:8px;"><img id="set-about-prev" src="' + esc(s.AboutImageURL || defaultAboutSrc) + '" alt="Preview Foto Tentang Kami" style="width:155px;height:155px;border-radius:50%;object-fit:cover;border:4px solid var(--pink-200);background:var(--pink-50);"></div>';
     h += '</div>';
 
@@ -1541,50 +1539,98 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
       var f = ev.target.files[0];
       if (!f) return;
       var st = document.getElementById('set-hero-status');
-      if (st) st.textContent = 'Mengompres foto banner...';
+      if (st) st.textContent = 'Mengompres & mengunggah ke Google Drive...';
       try {
-        heroBase64 = await compressImageFile(f, 1200, 0.84);
+        var b64 = await compressImageFile(f, 1200, 0.84);
+        document.getElementById('set-hero-prev').src = b64;
+        var saved = await apiRequest('adminSaveSettings', { heroBase64: b64, settings: {} });
+        if (!saved || !saved.HeroImageURL) {
+          throw new Error('Server Apps Script belum menyimpan HeroImageURL. Pastikan code.gs sudah di-deploy ke New version.');
+        }
+        heroBase64 = '';
         resetHero = false;
-        document.getElementById('set-hero-prev').src = heroBase64;
-        if (st) st.textContent = 'Foto baru siap disimpan (' + f.name + ').';
-        showToast('Foto Hero siap disimpan. Klik Simpan Pengaturan Toko.', 'success');
+        state.settings = saved;
+        invalidateCache('admin:master');
+        invalidateCache('init');
+        if (onSettingsUpdated) onSettingsUpdated();
+        document.getElementById('set-hero-prev').src = saved.HeroImageURL;
+        if (st) st.textContent = 'Tersimpan di Google Drive (' + f.name + ')';
+        showToast('Foto Banner Utama (Hero) berhasil diganti!', 'success');
+      } catch (err) {
+        if (st) st.textContent = 'Gagal: ' + err.message;
+        showToast(err.message, 'error');
+      } finally {
+        ev.target.value = '';
+      }
+    });
+
+    document.getElementById('btn-reset-hero').addEventListener('click', async function () {
+      var st = document.getElementById('set-hero-status');
+      if (st) st.textContent = 'Mengembalikan foto bawaan...';
+      try {
+        var saved = await apiRequest('adminSaveSettings', { settings: { HeroImageURL: '' } });
+        heroBase64 = '';
+        resetHero = false;
+        state.settings = saved || state.settings;
+        invalidateCache('admin:master');
+        invalidateCache('init');
+        if (onSettingsUpdated) onSettingsUpdated();
+        document.getElementById('set-hero-prev').src = defaultHeroSrc;
+        if (st) st.textContent = 'Menggunakan ilustrasi bawaan.';
+        showToast('Foto Hero dikembalikan ke bawaan.', 'success');
       } catch (err) {
         if (st) st.textContent = 'Gagal: ' + err.message;
         showToast(err.message, 'error');
       }
-    });
-
-    document.getElementById('btn-reset-hero').addEventListener('click', function () {
-      heroBase64 = '';
-      resetHero = true;
-      document.getElementById('set-hero-prev').src = defaultHeroSrc;
-      var st = document.getElementById('set-hero-status');
-      if (st) st.textContent = 'Akan dikembalikan ke ilustrasi bawaan saat disimpan.';
     });
 
     document.getElementById('set-about-file').addEventListener('change', async function (ev) {
       var f = ev.target.files[0];
       if (!f) return;
       var st = document.getElementById('set-about-status');
-      if (st) st.textContent = 'Mengompres foto lingkaran...';
+      if (st) st.textContent = 'Mengompres & mengunggah ke Google Drive...';
       try {
-        aboutBase64 = await compressImageFile(f, 1000, 0.84);
+        var b64 = await compressImageFile(f, 1000, 0.84);
+        document.getElementById('set-about-prev').src = b64;
+        var saved = await apiRequest('adminSaveSettings', { aboutBase64: b64, settings: {} });
+        if (!saved || !saved.AboutImageURL) {
+          throw new Error('Server Apps Script belum menyimpan AboutImageURL. Pastikan code.gs sudah di-deploy ke New version.');
+        }
+        aboutBase64 = '';
         resetAbout = false;
-        document.getElementById('set-about-prev').src = aboutBase64;
-        if (st) st.textContent = 'Foto baru siap disimpan (' + f.name + ').';
-        showToast('Foto Tentang Kami siap disimpan. Klik Simpan Pengaturan Toko.', 'success');
+        state.settings = saved;
+        invalidateCache('admin:master');
+        invalidateCache('init');
+        if (onSettingsUpdated) onSettingsUpdated();
+        document.getElementById('set-about-prev').src = saved.AboutImageURL;
+        if (st) st.textContent = 'Tersimpan di Google Drive (' + f.name + ')';
+        showToast('Foto Tentang Kami (Lingkaran) berhasil diganti!', 'success');
+      } catch (err) {
+        if (st) st.textContent = 'Gagal: ' + err.message;
+        showToast(err.message, 'error');
+      } finally {
+        ev.target.value = '';
+      }
+    });
+
+    document.getElementById('btn-reset-about').addEventListener('click', async function () {
+      var st = document.getElementById('set-about-status');
+      if (st) st.textContent = 'Mengembalikan foto bawaan...';
+      try {
+        var saved = await apiRequest('adminSaveSettings', { settings: { AboutImageURL: '' } });
+        aboutBase64 = '';
+        resetAbout = false;
+        state.settings = saved || state.settings;
+        invalidateCache('admin:master');
+        invalidateCache('init');
+        if (onSettingsUpdated) onSettingsUpdated();
+        document.getElementById('set-about-prev').src = defaultAboutSrc;
+        if (st) st.textContent = 'Menggunakan ilustrasi bawaan.';
+        showToast('Foto Tentang Kami dikembalikan ke bawaan.', 'success');
       } catch (err) {
         if (st) st.textContent = 'Gagal: ' + err.message;
         showToast(err.message, 'error');
       }
-    });
-
-    document.getElementById('btn-reset-about').addEventListener('click', function () {
-      aboutBase64 = '';
-      resetAbout = true;
-      document.getElementById('set-about-prev').src = defaultAboutSrc;
-      var st = document.getElementById('set-about-status');
-      if (st) st.textContent = 'Akan dikembalikan ke ilustrasi bawaan saat disimpan.';
     });
 
     document.getElementById('set-qris-file').addEventListener('change', async function (ev) {

@@ -1,5 +1,5 @@
 /* Cila Cakeland Service Worker — Offline App Shell & Static Caching */
-var CACHE_NAME = 'cila-cakeland-v13';
+var CACHE_NAME = 'cila-cakeland-v14';
 var SHELL_ASSETS = [
   '/',
   '/index.html',

@@ -19,10 +19,10 @@ function registerAdminPwa() {
   }
 }
 
-async function loadBrandSettings() {
+async function loadBrandSettings(forceRefresh) {
   if (!isApiConfigured()) return;
   try {
-    var data = await apiCached('init', 'getStorefrontInit', {}, false);
+    var data = await apiCached('init', 'getStorefrontInit', {}, Boolean(forceRefresh));
     if (data) {
       state.settings = data.settings || {};
       state.zones = data.zones || [];
@@ -38,12 +38,12 @@ async function bootstrapAdminPortal() {
   if (!root) return;
 
   registerAdminPwa();
-  await loadBrandSettings();
+  await loadBrandSettings(false);
 
   renderAdminPage(root, function () {
     window.location.href = '/';
   }, function () {
-    loadBrandSettings();
+    loadBrandSettings(true);
   });
 }
 

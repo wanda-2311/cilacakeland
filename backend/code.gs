@@ -1510,7 +1510,8 @@ function adminSaveSettings_(payload) {
     var rows = getDataRows_(SHEET_NAMES.PENGATURAN);
     var existingKeyRow = {};
     for (var i = 0; i < rows.length; i++) {
-      existingKeyRow[String(rows[i][COL_PENGATURAN.KUNCI])] = i + 2;
+      var kName = String(rows[i][COL_PENGATURAN.KUNCI] || '').trim();
+      if (kName) existingKeyRow[kName] = i + 2;
     }
 
     var keys = Object.keys(updates);
