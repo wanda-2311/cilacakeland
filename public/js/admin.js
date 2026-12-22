@@ -1435,12 +1435,18 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     var testies = master.testimonials || [];
     var refs = master.customRefs || [];
     var qrisBase64 = '';
+    var heroBase64 = '';
+    var aboutBase64 = '';
+    var resetHero = false;
+    var resetAbout = false;
+    var defaultHeroSrc = (window.CILA_CONFIG && window.CILA_CONFIG.HERO_IMAGE) || '/assets/hero-cake.svg';
+    var defaultAboutSrc = (window.CILA_CONFIG && window.CILA_CONFIG.ABOUT_IMAGE) || '/assets/about-cake.svg';
 
-    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Pengaturan &amp; Testimoni</h1><p class="admin-page-sub">Kelola profil toko, gambar QRIS, testimoni pelanggan, rasa custom cake, dan keamanan akun.</p></div></div>';
+    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Pengaturan &amp; Testimoni</h1><p class="admin-page-sub">Kelola profil toko, foto Home Page, gambar QRIS, testimoni pelanggan, rasa custom cake, dan keamanan akun.</p></div></div>';
     h += '<div style="display:flex;flex-direction:column;gap:20px;">';
 
     h += '<form class="card" id="adm-settings-form">';
-    h += '<h2 class="card-title">Profil Toko, Struk &amp; Gambar QRIS</h2>';
+    h += '<h2 class="card-title">Profil Toko, Foto Home Page &amp; QRIS</h2>';
     h += '<div class="form-grid">';
     h += '<div class="form-group"><label class="form-label">Nama Toko</label><input type="text" id="set-nama" class="form-input" value="' + esc(s.NamaToko || 'Cila Cakeland') + '"></div>';
     h += '<div class="form-group"><label class="form-label">Tagline</label><input type="text" id="set-tag" class="form-input" value="' + esc(s.Tagline || 'Delicious homemade cake') + '"></div>';
@@ -1450,6 +1456,23 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     h += '<div class="form-group"><label class="form-label">Jam Operasional</label><input type="text" id="set-jam" class="form-input" value="' + esc(s.JamOperasional || '') + '"></div>';
     h += '<div class="form-group full"><label class="form-label">Alamat Pick Up Toko</label><input type="text" id="set-alamat" class="form-input" value="' + esc(s.AlamatToko || '') + '"></div>';
     h += '<div class="form-group full"><label class="form-label">Catatan Kaki Struk Transaksi</label><textarea id="set-struk" class="form-textarea">' + esc(s.CatatanStruk || '') + '</textarea></div>';
+
+    // Foto Banner Utama (Hero Home Page)
+    h += '<div class="form-group">';
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label class="form-label" for="set-hero-file" style="margin:0;">Foto Banner Utama (Hero Home Page)</label><button type="button" class="mini-btn" id="btn-reset-hero">Gunakan Bawaan</button></div>';
+    h += '<label class="upload-drop" for="set-hero-file">' + icon('upload', 18) + '<span style="font-size:12.5px;font-weight:700;">Klik untuk Ganti Foto Hero</span><span class="form-hint" id="set-hero-status">Disimpan otomatis ke Google Drive</span></label>';
+    h += '<input type="file" id="set-hero-file" accept="image/*" class="sr-only">';
+    h += '<img id="set-hero-prev" class="upload-preview" src="' + esc(s.HeroImageURL || defaultHeroSrc) + '" alt="Preview Hero Home Page" style="max-height:170px;object-fit:cover;">';
+    h += '</div>';
+
+    // Foto Lingkaran Tentang Kami (Home Page)
+    h += '<div class="form-group">';
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label class="form-label" for="set-about-file" style="margin:0;">Foto Tentang Kami (Lingkaran Home Page)</label><button type="button" class="mini-btn" id="btn-reset-about">Gunakan Bawaan</button></div>';
+    h += '<label class="upload-drop" for="set-about-file">' + icon('upload', 18) + '<span style="font-size:12.5px;font-weight:700;">Klik untuk Ganti Foto Lingkaran</span><span class="form-hint" id="set-about-status">Disimpan otomatis ke Google Drive</span></label>';
+    h += '<input type="file" id="set-about-file" accept="image/*" class="sr-only">';
+    h += '<div style="display:flex;justify-content:center;margin-top:8px;"><img id="set-about-prev" src="' + esc(s.AboutImageURL || defaultAboutSrc) + '" alt="Preview Foto Tentang Kami" style="width:155px;height:155px;border-radius:50%;object-fit:cover;border:4px solid var(--pink-200);background:var(--pink-50);"></div>';
+    h += '</div>';
+
     h += '<div class="form-group full"><label class="form-label">Upload Gambar QRIS Statis Toko (tersimpan ke Google Drive)</label><input type="file" id="set-qris-file" accept="image/*" class="form-input">';
     h += '<img id="set-qris-prev" class="upload-preview' + (s.QrisImageURL ? '' : ' hidden') + '" src="' + esc(s.QrisImageURL || '') + '" alt="Preview QRIS Toko"></div>';
     h += '</div>';
@@ -1501,6 +1524,56 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
       renderAdminSettingsTab(content, true, onSettingsUpdated);
     };
 
+    document.getElementById('set-hero-file').addEventListener('change', async function (ev) {
+      var f = ev.target.files[0];
+      if (!f) return;
+      var st = document.getElementById('set-hero-status');
+      if (st) st.textContent = 'Mengompres foto banner...';
+      try {
+        heroBase64 = await compressImageFile(f, 1200, 0.84);
+        resetHero = false;
+        document.getElementById('set-hero-prev').src = heroBase64;
+        if (st) st.textContent = 'Foto baru siap disimpan (' + f.name + ').';
+        showToast('Foto Hero siap disimpan. Klik Simpan Pengaturan Toko.', 'success');
+      } catch (err) {
+        if (st) st.textContent = 'Gagal: ' + err.message;
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('btn-reset-hero').addEventListener('click', function () {
+      heroBase64 = '';
+      resetHero = true;
+      document.getElementById('set-hero-prev').src = defaultHeroSrc;
+      var st = document.getElementById('set-hero-status');
+      if (st) st.textContent = 'Akan dikembalikan ke ilustrasi bawaan saat disimpan.';
+    });
+
+    document.getElementById('set-about-file').addEventListener('change', async function (ev) {
+      var f = ev.target.files[0];
+      if (!f) return;
+      var st = document.getElementById('set-about-status');
+      if (st) st.textContent = 'Mengompres foto lingkaran...';
+      try {
+        aboutBase64 = await compressImageFile(f, 1000, 0.84);
+        resetAbout = false;
+        document.getElementById('set-about-prev').src = aboutBase64;
+        if (st) st.textContent = 'Foto baru siap disimpan (' + f.name + ').';
+        showToast('Foto Tentang Kami siap disimpan. Klik Simpan Pengaturan Toko.', 'success');
+      } catch (err) {
+        if (st) st.textContent = 'Gagal: ' + err.message;
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('btn-reset-about').addEventListener('click', function () {
+      aboutBase64 = '';
+      resetAbout = true;
+      document.getElementById('set-about-prev').src = defaultAboutSrc;
+      var st = document.getElementById('set-about-status');
+      if (st) st.textContent = 'Akan dikembalikan ke ilustrasi bawaan saat disimpan.';
+    });
+
     document.getElementById('set-qris-file').addEventListener('change', async function (ev) {
       var f = ev.target.files[0];
       if (!f) return;
@@ -1518,22 +1591,28 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
       ev.preventDefault();
       var btn = document.getElementById('btn-save-settings');
       btn.disabled = true;
-      btn.textContent = 'Menyimpan...';
+      btn.textContent = 'Menyimpan & mengunggah foto...';
       try {
+        var settingsPayload = {
+          NamaToko: document.getElementById('set-nama').value.trim(),
+          Tagline: document.getElementById('set-tag').value.trim(),
+          NoWA: document.getElementById('set-wa').value.trim(),
+          Instagram: document.getElementById('set-ig').value.trim(),
+          NamaKasirDefault: document.getElementById('set-kasir').value.trim(),
+          JamOperasional: document.getElementById('set-jam').value.trim(),
+          AlamatToko: document.getElementById('set-alamat').value.trim(),
+          CatatanStruk: document.getElementById('set-struk').value.trim()
+        };
+        if (resetHero && !heroBase64) settingsPayload.HeroImageURL = '';
+        if (resetAbout && !aboutBase64) settingsPayload.AboutImageURL = '';
+
         await apiRequest('adminSaveSettings', {
           qrisBase64: qrisBase64,
-          settings: {
-            NamaToko: document.getElementById('set-nama').value.trim(),
-            Tagline: document.getElementById('set-tag').value.trim(),
-            NoWA: document.getElementById('set-wa').value.trim(),
-            Instagram: document.getElementById('set-ig').value.trim(),
-            NamaKasirDefault: document.getElementById('set-kasir').value.trim(),
-            JamOperasional: document.getElementById('set-jam').value.trim(),
-            AlamatToko: document.getElementById('set-alamat').value.trim(),
-            CatatanStruk: document.getElementById('set-struk').value.trim()
-          }
+          heroBase64: heroBase64,
+          aboutBase64: aboutBase64,
+          settings: settingsPayload
         });
-        showToast('Pengaturan toko berhasil disimpan!', 'success');
+        showToast('Pengaturan & foto Home Page berhasil disimpan!', 'success');
         reloadAll();
       } catch (err) {
         showToast(err.message, 'error');

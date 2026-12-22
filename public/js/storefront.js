@@ -22,8 +22,10 @@ import { openReceiptModal } from './receipt.js';
 export function renderHomePage(container, navigate) {
   var cfg = window.CILA_CONFIG || {};
   var store = getStoreInfo();
-  var heroImg = cfg.HERO_IMAGE || '/assets/hero-cake.svg';
-  var aboutImg = cfg.ABOUT_IMAGE || '/assets/about-cake.svg';
+  var defaultHero = cfg.HERO_IMAGE || '/assets/hero-cake.svg';
+  var defaultAbout = cfg.ABOUT_IMAGE || '/assets/about-cake.svg';
+  var heroImg = store.heroImageUrl || defaultHero;
+  var aboutImg = store.aboutImageUrl || defaultAbout;
 
   var html = '';
 
@@ -42,7 +44,7 @@ export function renderHomePage(container, navigate) {
 
   html += '<div class="hero-visual-wrap">';
   html += '<div class="hero-visual-card">';
-  html += '<img src="' + esc(heroImg) + '" alt="Kue Homemade Cila Cakeland">';
+  html += '<img src="' + esc(heroImg) + '" alt="Kue Homemade Cila Cakeland" onerror="this.src=\'' + esc(defaultHero) + '\'">';
   html += '<div class="hero-float-pill"><span class="dot"></span> 100% Homemade &bull; Pick Up &amp; Delivery</div>';
   html += '</div>';
   html += '</div>';
@@ -75,7 +77,7 @@ export function renderHomePage(container, navigate) {
 
   html += '<div class="about-visual">';
   html += '<div class="about-circle-frame">';
-  html += '<img src="' + esc(aboutImg) + '" alt="Kue Cokelat Cila Cakeland">';
+  html += '<img src="' + esc(aboutImg) + '" alt="Kue Cokelat Cila Cakeland" onerror="this.src=\'' + esc(defaultAbout) + '\'">';
   html += '</div>';
   html += '</div>';
   html += '</div>';

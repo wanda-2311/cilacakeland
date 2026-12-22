@@ -253,6 +253,8 @@ export function getStoreInfo() {
     alamatToko: s.AlamatToko || 'Toko Cila Cakeland',
     jamOperasional: s.JamOperasional || 'Setiap Hari, 08.00 - 20.00 WIB',
     qrisImageUrl: s.QrisImageURL || '',
+    heroImageUrl: s.HeroImageURL || cfg.HERO_IMAGE || '/assets/hero-cake.svg',
+    aboutImageUrl: s.AboutImageURL || cfg.ABOUT_IMAGE || '/assets/about-cake.svg',
     namaKasirDefault: s.NamaKasirDefault || 'Admin Cila Cakeland',
     catatanStruk: s.CatatanStruk || 'Pesanan kue homemade yang sudah diproses tidak dapat ditukar atau dibatalkan kecuali ada perjanjian.',
     logoPath: cfg.LOGO_PATH || '/assets/logo.jpg'

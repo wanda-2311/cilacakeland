@@ -1496,6 +1496,12 @@ function adminSaveSettings_(payload) {
   if (payload.qrisBase64) {
     updates.QrisImageURL = uploadImageToDrive_(payload.qrisBase64, 'qris-toko-' + Date.now() + '.jpg', 'QRIS-TOKO');
   }
+  if (payload.heroBase64) {
+    updates.HeroImageURL = uploadImageToDrive_(payload.heroBase64, 'hero-homepage-' + Date.now() + '.jpg', 'HERO');
+  }
+  if (payload.aboutBase64) {
+    updates.AboutImageURL = uploadImageToDrive_(payload.aboutBase64, 'about-homepage-' + Date.now() + '.jpg', 'ABOUT');
+  }
 
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);

@@ -250,6 +250,8 @@ function seedInitialRows_(sheet, sheetName) {
       ['AlamatToko', 'Alamat Pick Up Cila Cakeland (silakan ubah di Pengaturan Admin)', 'Alamat pengambilan untuk pesanan Pick Up'],
       ['JamOperasional', 'Setiap Hari, 08.00 - 20.00 WIB', 'Jam operasional toko'],
       ['QrisImageURL', '', 'URL gambar QRIS statis toko (upload via Pengaturan Admin)'],
+      ['HeroImageURL', '', 'URL foto banner utama (Hero) Home Page (upload via Pengaturan Admin)'],
+      ['AboutImageURL', '', 'URL foto lingkaran Tentang Kami di Home Page (upload via Pengaturan Admin)'],
       ['NamaKasirDefault', 'Admin Cila Cakeland', 'Nama default pada kolom Dilayani oleh di Struk'],
       ['CatatanStruk', 'Pesanan kue homemade yang sudah diproses tidak dapat ditukar atau dibatalkan kecuali ada perjanjian.', 'Pesan kaki di bagian bawah Struk Transaksi']
     ];
