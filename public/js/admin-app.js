@@ -1,0 +1,34 @@
+/* Entrypoint Standalone untuk Portal Admin (/admin -> public/admin.html) */
+
+import { state } from './store.js';
+import { apiCached, isApiConfigured } from './api.js';
+import { renderAdminPage } from './admin.js';
+
+async function loadBrandSettings() {
+  if (!isApiConfigured()) return;
+  try {
+    var data = await apiCached('init', 'getStorefrontInit', {}, false);
+    if (data) {
+      state.settings = data.settings || {};
+      state.zones = data.zones || [];
+      state.customRefs = data.customRefs || { Ukuran: [], Rasa: [], UkuranProduk: [] };
+    }
+  } catch (err) {
+    // Tetap izinkan login admin walau init awal gagal
+  }
+}
+
+async function bootstrapAdminPortal() {
+  var root = document.getElementById('admin-app-root');
+  if (!root) return;
+
+  await loadBrandSettings();
+
+  renderAdminPage(root, function () {
+    window.location.href = '/';
+  }, function () {
+    loadBrandSettings();
+  });
+}
+
+bootstrapAdminPortal();

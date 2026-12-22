@@ -17,6 +17,8 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!assets/|css/|js/|manifest\\.json|sw\\.js|config\\.js).*)", "destination": "/index.html" }
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/(.*)", "destination": "/admin.html" },
+    { "source": "/((?!assets/|css/|js/|manifest\\.json|sw\\.js|config\\.js|admin\\.html).*)", "destination": "/index.html" }
   ]
 }

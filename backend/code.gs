@@ -835,44 +835,192 @@ function adminGetDashboard_() {
   var customRows = getDataRows_(SHEET_NAMES.CUSTOM_CAKE);
 
   var produkAktif = 0;
+  var prodMap = {};
+  var activeProds = [];
   for (var p = 0; p < prodRows.length; p++) {
-    if (String(prodRows[p][COL_PRODUK.STATUS]) === 'Aktif') produkAktif++;
+    var mp = mapProductRow_(prodRows[p]);
+    prodMap[mp.id] = mp;
+    if (mp.status === 'Aktif') {
+      produkAktif++;
+      activeProds.push(mp);
+    }
+  }
+
+  // Siapkan 7 hari terakhir untuk grafik Revenue Overview
+  var monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var todayDate = new Date();
+  var todayKey = Utilities.formatDate(todayDate, TZ, 'yyyy-MM-dd');
+  var revByDate = {};
+  var revKeys = [];
+  for (var d = 6; d >= 0; d--) {
+    var dt = new Date(todayDate.getTime() - (d * 24 * 60 * 60 * 1000));
+    var dk = Utilities.formatDate(dt, TZ, 'yyyy-MM-dd');
+    revKeys.push(dk);
+    revByDate[dk] = 0;
   }
 
   var totalOmzet = 0;
+  var todayRevenue = 0;
   var pesananAktif = 0;
+  var sedangDiproses = 0;
   var butuhVerifikasiQris = 0;
+  var completedTotal = 0;
+  var pickupCount = 0;
+  var deliveryCount = 0;
+  var customerSet = {};
+  var soldQtyByProd = {};
+  var soldRevByProd = {};
+  var upcomingSchedule = [];
 
   for (var i = 0; i < orderRows.length; i++) {
-    var stOrder = String(orderRows[i][COL_PESANAN.STATUS_PESANAN]);
-    var stBayar = String(orderRows[i][COL_PESANAN.STATUS_BAYAR]);
-    if (stOrder !== 'Selesai' && stOrder !== 'Dibatalkan') pesananAktif++;
+    var o = mapOrderRow_(orderRows[i]);
+    if (o.noWA) customerSet[normalizePhone_(o.noWA)] = true;
+    var stOrder = o.statusPesanan;
+    var stBayar = o.statusBayar;
+    var dateKey = String(o.tanggalWaktu || '').substring(0, 10);
+
+    if (stOrder !== 'Dibatalkan') {
+      if (o.metodePengiriman === 'Delivery') deliveryCount++;
+      else pickupCount++;
+    }
+    if (stOrder === 'Selesai') completedTotal++;
+    if (stOrder !== 'Selesai' && stOrder !== 'Dibatalkan') {
+      pesananAktif++;
+      if (stOrder === 'Diproses' || stOrder === 'Menunggu Konfirmasi') sedangDiproses++;
+      var firstItemName = (o.items && o.items.length > 0) ? o.items[0].nama : 'Pesanan Kue';
+      var extraCount = (o.items && o.items.length > 1) ? (' +' + (o.items.length - 1) + ' item') : '';
+      upcomingSchedule.push({
+        id: o.orderId,
+        type: 'regular',
+        title: firstItemName + extraCount,
+        subtitle: o.namaPelanggan + ' • ' + o.metodePengiriman,
+        jadwal: o.jadwalAmbilKirim || o.tanggalWaktu,
+        status: stOrder
+      });
+    }
     if (stBayar === 'Menunggu Verifikasi' && stOrder !== 'Dibatalkan') butuhVerifikasiQris++;
     if (stBayar === 'Lunas' && stOrder !== 'Dibatalkan') {
-      totalOmzet += Number(orderRows[i][COL_PESANAN.TOTAL]) || 0;
+      totalOmzet += o.totalBayar;
+      if (dateKey === todayKey) todayRevenue += o.totalBayar;
+      if (revByDate[dateKey] !== undefined) revByDate[dateKey] += o.totalBayar;
+    }
+
+    if (stOrder !== 'Dibatalkan' && Array.isArray(o.items)) {
+      for (var k = 0; k < o.items.length; k++) {
+        var it = o.items[k];
+        var pid = String(it.id || '');
+        if (!pid) continue;
+        soldQtyByProd[pid] = (soldQtyByProd[pid] || 0) + (Number(it.qty) || 1);
+        soldRevByProd[pid] = (soldRevByProd[pid] || 0) + ((Number(it.qty) || 1) * (Number(it.harga) || 0));
+      }
     }
   }
 
   var customBaru = 0;
+  var customCount = 0;
   for (var c = 0; c < customRows.length; c++) {
-    var stCustom = String(customRows[c][COL_CUSTOM.STATUS_CUSTOM]);
-    var stCBayar = String(customRows[c][COL_CUSTOM.STATUS_BAYAR]);
+    var co = mapCustomRow_(customRows[c]);
+    if (co.noWA) customerSet[normalizePhone_(co.noWA)] = true;
+    var stCustom = co.statusCustom;
+    var stCBayar = co.statusBayar;
+    var cDateKey = String(co.tanggalRequest || '').substring(0, 10);
+
+    if (stCustom !== 'Dibatalkan') customCount++;
+    if (stCustom === 'Selesai') completedTotal++;
     if (stCustom === 'Menunggu Penawaran') customBaru++;
+    if (stCustom !== 'Selesai' && stCustom !== 'Dibatalkan') {
+      if (stCustom === 'Diproses') sedangDiproses++;
+      upcomingSchedule.push({
+        id: co.customId,
+        type: 'custom',
+        title: 'Custom: ' + co.ukuranKue,
+        subtitle: co.namaPelanggan + ' • ' + co.rasaBase,
+        jadwal: co.jadwalDibutuhkan || co.tanggalRequest,
+        status: stCustom
+      });
+    }
     if (stCBayar === 'Menunggu Verifikasi' && stCustom !== 'Dibatalkan') butuhVerifikasiQris++;
     if (stCBayar === 'Lunas' && stCustom !== 'Dibatalkan') {
-      var finalPrice = Number(customRows[c][COL_CUSTOM.HARGA_FINAL]) || Number(customRows[c][COL_CUSTOM.ESTIMASI]) || 0;
+      var finalPrice = co.hargaFinalAdmin > 0 ? co.hargaFinalAdmin : co.estimasiHargaDasar;
       totalOmzet += finalPrice;
+      if (cDateKey === todayKey) todayRevenue += finalPrice;
+      if (revByDate[cDateKey] !== undefined) revByDate[cDateKey] += finalPrice;
     }
   }
+
+  // Format grafik 7 hari
+  var revenueSeries = [];
+  for (var rv = 0; rv < revKeys.length; rv++) {
+    var rk = revKeys[rv];
+    var parts = rk.split('-');
+    var lbl = parseInt(parts[2], 10) + ' ' + (monthsShort[parseInt(parts[1], 10) - 1] || parts[1]);
+    revenueSeries.push({ date: rk, label: lbl, total: revByDate[rk] });
+  }
+
+  // 5 Pesanan Terbaru (terbaru di atas)
+  var recentOrders = [];
+  for (var ro = orderRows.length - 1; ro >= 0 && recentOrders.length < 5; ro--) {
+    recentOrders.push(mapOrderRow_(orderRows[ro]));
+  }
+
+  // Urutkan jadwal produksi terdekat
+  upcomingSchedule.sort(function (a, b) {
+    return String(a.jadwal || '').localeCompare(String(b.jadwal || ''));
+  });
+
+  // Top 4 Produk Terlaris / Unggulan
+  var topProducts = [];
+  for (var tp = 0; tp < activeProds.length; tp++) {
+    var ap = activeProds[tp];
+    topProducts.push({
+      id: ap.id,
+      nama: ap.nama,
+      harga: ap.harga,
+      stok: ap.stok,
+      fotoUrl: ap.fotoUrl,
+      soldQty: soldQtyByProd[ap.id] || 0,
+      revenue: soldRevByProd[ap.id] || 0
+    });
+  }
+  topProducts.sort(function (a, b) {
+    if (b.soldQty !== a.soldQty) return b.soldQty - a.soldQty;
+    return b.revenue - a.revenue;
+  });
+
+  // 4 Produk dengan Stok Terendah (Low Stock Monitor)
+  var lowStockProducts = activeProds.slice().sort(function (a, b) {
+    return a.stok - b.stok;
+  }).slice(0, 4).map(function (lp) {
+    return { id: lp.id, nama: lp.nama, stok: lp.stok, kategori: lp.kategori, fotoUrl: lp.fotoUrl };
+  });
 
   return {
     totalOmzetLunas: totalOmzet,
     pesananAktif: pesananAktif,
+    sedangDiproses: sedangDiproses,
     customBaru: customBaru,
     produkAktif: produkAktif,
+    pelangganUnik: Object.keys(customerSet).length,
     butuhVerifikasiQris: butuhVerifikasiQris,
     totalPesananReguler: orderRows.length,
-    totalCustomCake: customRows.length
+    totalCustomCake: customRows.length,
+    revenueSeries: revenueSeries,
+    recentOrders: recentOrders,
+    upcomingSchedule: upcomingSchedule.slice(0, 5),
+    topProducts: topProducts.slice(0, 4),
+    lowStockProducts: lowStockProducts,
+    channelBreakdown: {
+      pickup: pickupCount,
+      delivery: deliveryCount,
+      custom: customCount
+    },
+    todaySummary: {
+      inProgress: pesananAktif,
+      customPending: customBaru,
+      pendingQris: butuhVerifikasiQris,
+      todayRevenue: todayRevenue,
+      completedTotal: completedTotal
+    }
   };
 }
 

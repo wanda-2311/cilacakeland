@@ -7,7 +7,6 @@ import { apiCached, isApiConfigured } from './api.js';
 import { renderHomePage, renderMenuPage, renderTrackPage } from './storefront.js';
 import { openCartDrawer, renderCheckoutPage } from './checkout.js';
 import { renderCustomCakePage } from './custom-cake.js';
-import { renderAdminPage } from './admin.js';
 
 var deferredInstallPrompt = null;
 
@@ -68,8 +67,6 @@ function renderOverflowMenu() {
   html += buildOverflowBtn('menu', 'cake', 'Katalog Menu', r === 'menu');
   html += buildOverflowBtn('custom', 'sparkles', 'Request Custom Cake', r === 'custom');
   html += buildOverflowBtn('track', 'receipt', 'Lacak Pesanan & Struk', r === 'track');
-  html += '<div class="overflow-divider"></div>';
-  html += buildOverflowBtn('admin', 'shield', 'Panel Admin Toko', r === 'admin');
   menu.innerHTML = html;
 
   var items = menu.querySelectorAll('[data-ov-nav]');
@@ -133,7 +130,11 @@ function updateActiveNav(route) {
 }
 
 export function navigate(route, params) {
-  var validRoutes = ['home', 'menu', 'custom', 'track', 'checkout', 'admin'];
+  if (route === 'admin') {
+    window.location.href = '/admin';
+    return;
+  }
+  var validRoutes = ['home', 'menu', 'custom', 'track', 'checkout'];
   var target = validRoutes.indexOf(route) !== -1 ? route : 'home';
   state.route = target;
 
@@ -161,10 +162,6 @@ function renderCurrentView(params) {
     renderTrackPage(main, params);
   } else if (state.route === 'checkout') {
     renderCheckoutPage(main, navigate);
-  } else if (state.route === 'admin') {
-    renderAdminPage(main, navigate, function () {
-      loadStorefrontInit(true);
-    });
   }
 }
 
@@ -265,12 +262,22 @@ function bootstrap() {
   });
 
   window.addEventListener('popstate', function () {
-    state.route = parseRouteFromHash();
+    var initialRoute = parseRouteFromHash();
+  if (initialRoute === 'admin') {
+    window.location.replace('/admin');
+    return;
+  }
+  state.route = initialRoute;
     updateActiveNav(state.route);
     renderCurrentView();
   });
 
-  state.route = parseRouteFromHash();
+  var initialRoute = parseRouteFromHash();
+  if (initialRoute === 'admin') {
+    window.location.replace('/admin');
+    return;
+  }
+  state.route = initialRoute;
   updateActiveNav(state.route);
   renderCurrentView();
   loadStorefrontInit(false);

@@ -1,4 +1,6 @@
-/* Halaman Admin Lengkap: Login, Dashboard Metrik, CRUD Produk, Pesanan, Custom Cake, Zona Ongkir, Pengaturan & Testimoni */
+/* ============================================================================
+ * CILA CAKELAND — PORTAL ADMIN PRO (Ala BakeryFlow Pro • 100% Data Google Sheets)
+ * ============================================================================ */
 
 import { icon } from './icons.js';
 import {
@@ -16,7 +18,8 @@ import { apiCached, apiRequest, invalidateCache, isApiConfigured } from './api.j
 import { openReceiptModal } from './receipt.js';
 
 var adminState = {
-  tab: 'produk',
+  tab: 'dashboard',
+  dashboardData: null,
   prodQuery: { search: '', page: 1, limit: 8, includeInactive: true },
   orderQuery: { search: '', status: 'Semua', paymentStatus: 'Semua', page: 1, limit: 8 },
   customQuery: { search: '', status: 'Semua', page: 1, limit: 8 }
@@ -24,7 +27,7 @@ var adminState = {
 
 export function renderAdminPage(container, navigate, onSettingsUpdated) {
   if (!isApiConfigured()) {
-    container.innerHTML = '<div class="container" style="padding:48px 20px;max-width:620px;"><div class="empty-state">' + icon('shield', 38) + '<h3>Backend Belum Terhubung</h3><p>Isi URL Web App Google Apps Script pada <code>public/config.js</code> terlebih dahulu untuk mengakses Panel Admin.</p></div></div>';
+    container.innerHTML = '<div class="admin-login-screen"><div class="card" style="max-width:460px;text-align:center;">' + icon('shield', 38) + '<h2 class="card-title" style="margin-top:10px;">Backend Belum Terhubung</h2><p class="form-hint">Isi URL Web App Google Apps Script pada <code>public/config.js</code> terlebih dahulu.</p></div></div>';
     return;
   }
 
@@ -33,36 +36,126 @@ export function renderAdminPage(container, navigate, onSettingsUpdated) {
     return;
   }
 
-  var html = '';
-  html += '<div class="page-hero-bar"><div class="container admin-header-bar" style="margin-bottom:0;">';
-  html += '<div><span class="badge badge-pink" style="margin-bottom:6px;">' + icon('shield', 13) + ' Panel Admin &bull; ' + esc(state.adminUser || 'admin') + '</span><h1 class="page-title" style="margin-bottom:2px;">Dashboard Cila Cakeland</h1><p class="page-sub">Kelola produk, verifikasi pesanan &amp; QRIS, harga custom cake, zona ongkir, dan pengaturan toko.</p></div>';
-  html += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
-  html += '<button type="button" class="btn btn-outline btn-sm" id="adm-btn-refresh">' + icon('refresh', 15) + ' Refresh Data</button>';
-  html += '<button type="button" class="btn btn-cocoa btn-sm" id="adm-btn-logout">' + icon('logout', 15) + ' Keluar</button>';
-  html += '</div>';
-  html += '</div></div>';
+  var store = getStoreInfo();
+  var uname = state.adminUser || 'admin';
+  var greet = getTimeGreeting();
 
-  html += '<div class="container">';
-  html += '<div id="adm-metrics-slot" class="metrics-grid"></div>';
+  var html = '<div class="admin-shell">';
+  html += '<div class="sidebar-overlay" id="adm-sidebar-overlay"></div>';
 
-  html += '<div class="admin-tabs" id="adm-tabs">';
-  html += buildTabBtn('produk', 'cake', 'Produk');
-  html += buildTabBtn('pesanan', 'receipt', 'Pesanan Reguler');
-  html += buildTabBtn('custom', 'sparkles', 'Custom Cake');
-  html += buildTabBtn('ukuran', 'cash', 'Ukuran & Harga');
-  html += buildTabBtn('zona', 'truck', 'Zona Ongkir');
-  html += buildTabBtn('pengaturan', 'settings', 'Pengaturan & Testimoni');
+  // --- SIDEBAR DEEP COCOA ---
+  html += '<aside class="admin-sidebar" id="adm-sidebar">';
+  html += '<div class="sidebar-brand">';
+  html += '<img src="' + esc(store.logoPath) + '" alt="Logo ' + esc(store.namaToko) + '">';
+  html += '<div><div class="sidebar-brand-name">' + esc(store.namaToko) + '</div><div class="sidebar-brand-tag">Admin Portal Pro</div></div>';
   html += '</div>';
 
-  html += '<div id="adm-tab-content"></div>';
+  html += '<nav class="sidebar-nav" id="adm-sidebar-nav" aria-label="Navigasi Admin">';
+  html += buildSidebarBtn('dashboard', 'dashboard', 'Dashboard', '');
+  html += buildSidebarBtn('pesanan', 'bag', 'Pesanan Reguler', 'adm-badge-orders');
+  html += buildSidebarBtn('custom', 'sparkles', 'Custom Cake', 'adm-badge-custom');
+  html += buildSidebarBtn('produk', 'cake', 'Produk & Stok', '');
+  html += buildSidebarBtn('ukuran', 'ruler', 'Ukuran & Harga', '');
+  html += buildSidebarBtn('zona', 'truck', 'Zona Ongkir', '');
+  html += buildSidebarBtn('pengaturan', 'settings', 'Pengaturan', '');
+  html += '</nav>';
+
+  // Kartu Sapaan Pink Kiri Bawah
+  html += '<div class="sidebar-greeting-card">';
+  html += '<div class="sidebar-greet-title">' + esc(greet) + ', ' + esc(uname) + '!</div>';
+  html += '<div class="sidebar-greet-sub" id="adm-sidebar-greet-sub">Memuat ringkasan pesanan aktif toko Anda...</div>';
+  html += '<div class="sidebar-greet-actions">';
+  html += '<a class="sidebar-mini-link" href="/" target="_blank" rel="noopener">' + icon('externalLink', 13) + ' Toko</a>';
+  html += '<button type="button" class="sidebar-mini-link ghost" id="adm-btn-logout">' + icon('logout', 13) + ' Keluar</button>';
+  html += '</div>';
+  html += '</div>';
+  html += '</aside>';
+
+  // --- MAIN WORKSPACE COLUMN ---
+  html += '<div class="admin-main-col">';
+
+  // TOP BAR PUTIH BERSIH
+  html += '<header class="admin-topbar">';
+  html += '<div class="topbar-left">';
+  html += '<button type="button" class="icon-btn sidebar-toggle-btn" id="adm-btn-drawer" aria-label="Buka Menu">' + icon('menu', 19) + '</button>';
+  html += '<form class="topbar-search" id="adm-global-search-form">';
+  html += '<span class="search-ico">' + icon('search', 16) + '</span>';
+  html += '<input type="search" id="adm-global-search" placeholder="Cari pesanan, pelanggan, atau nama kue...">';
+  html += '</form>';
+  html += '</div>';
+
+  html += '<div class="topbar-right">';
+  html += '<button type="button" class="icon-btn" id="adm-btn-refresh" title="Refresh Data">' + icon('refresh', 17) + '</button>';
+  html += '<button type="button" class="icon-btn" id="adm-btn-qris-bell" title="Pesanan Menunggu Verifikasi QRIS">' + icon('bell', 18) + '<span class="cart-badge hidden" id="adm-bell-badge">0</span></button>';
+  html += '<button type="button" class="icon-btn" id="adm-btn-quick-settings" title="Pengaturan Toko">' + icon('settings', 18) + '</button>';
+  html += '<div class="topbar-profile">';
+  html += '<img src="' + esc(store.logoPath) + '" alt="Admin">';
+  html += '<div class="topbar-profile-text"><div class="topbar-profile-name">Halo, ' + esc(uname) + '</div><div class="topbar-profile-role">Pemilik Toko</div></div>';
+  html += '</div>';
+  html += '</div>';
+  html += '</header>';
+
+  // MAIN VIEW CONTENT
+  html += '<main class="admin-content" id="adm-tab-content"></main>';
+  html += '</div>';
   html += '</div>';
 
   container.innerHTML = html;
 
+  // Bind Sidebar Mobile Drawer
+  var sidebar = document.getElementById('adm-sidebar');
+  var overlay = document.getElementById('adm-sidebar-overlay');
+  function closeDrawer() {
+    if (sidebar) sidebar.classList.remove('open');
+    if (overlay) overlay.classList.remove('open');
+  }
+  document.getElementById('adm-btn-drawer').addEventListener('click', function () {
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('open');
+  });
+  overlay.addEventListener('click', closeDrawer);
+
+  function switchTab(nextTab, forceRefresh) {
+    adminState.tab = nextTab;
+    var navBtns = document.querySelectorAll('#adm-sidebar-nav .sidebar-nav-btn');
+    for (var k = 0; k < navBtns.length; k++) {
+      navBtns[k].classList.toggle('active', navBtns[k].getAttribute('data-tab') === nextTab);
+    }
+    closeDrawer();
+    renderActiveAdminTab(Boolean(forceRefresh), onSettingsUpdated, switchTab);
+  }
+
+  var sideBtns = document.querySelectorAll('#adm-sidebar-nav .sidebar-nav-btn');
+  for (var i = 0; i < sideBtns.length; i++) {
+    sideBtns[i].addEventListener('click', function (ev) {
+      switchTab(ev.currentTarget.getAttribute('data-tab'), false);
+    });
+  }
+
+  // Global Quick Search
+  document.getElementById('adm-global-search-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var q = document.getElementById('adm-global-search').value.trim();
+    if (!q) return;
+    if (q.toUpperCase().indexOf('CST-') === 0) {
+      adminState.customQuery.search = q;
+      adminState.customQuery.page = 1;
+      switchTab('custom', false);
+    } else if (q.toUpperCase().indexOf('PRD-') === 0) {
+      adminState.prodQuery.search = q;
+      adminState.prodQuery.page = 1;
+      switchTab('produk', false);
+    } else {
+      adminState.orderQuery.search = q;
+      adminState.orderQuery.page = 1;
+      switchTab('pesanan', false);
+    }
+  });
+
   document.getElementById('adm-btn-logout').addEventListener('click', function () {
     setAdminSession('', '');
     invalidateCache('admin:');
-    showToast('Anda telah keluar dari Panel Admin.', '');
+    showToast('Anda telah keluar dari Portal Admin.', '');
     renderAdminPage(container, navigate, onSettingsUpdated);
   });
 
@@ -70,43 +163,62 @@ export function renderAdminPage(container, navigate, onSettingsUpdated) {
     invalidateCache('admin:');
     invalidateCache('products:');
     invalidateCache('init');
-    loadDashboardMetrics(true);
-    renderActiveAdminTab(true, onSettingsUpdated);
+    syncSidebarCounters(true);
+    renderActiveAdminTab(true, onSettingsUpdated, switchTab);
     showToast('Menyegarkan data terbaru dari Google Sheets...', '');
   });
 
-  var tabBtns = document.querySelectorAll('#adm-tabs .admin-tab');
-  for (var i = 0; i < tabBtns.length; i++) {
-    tabBtns[i].addEventListener('click', function (ev) {
-      adminState.tab = ev.currentTarget.getAttribute('data-tab');
-      for (var k = 0; k < tabBtns.length; k++) {
-        tabBtns[k].classList.toggle('active', tabBtns[k].getAttribute('data-tab') === adminState.tab);
-      }
-      renderActiveAdminTab(false, onSettingsUpdated);
-    });
-  }
+  document.getElementById('adm-btn-qris-bell').addEventListener('click', function () {
+    adminState.orderQuery.paymentStatus = 'Menunggu Verifikasi';
+    adminState.orderQuery.status = 'Semua';
+    adminState.orderQuery.page = 1;
+    switchTab('pesanan', false);
+  });
 
-  loadDashboardMetrics(false);
-  renderActiveAdminTab(false, onSettingsUpdated);
+  document.getElementById('adm-btn-quick-settings').addEventListener('click', function () {
+    switchTab('pengaturan', false);
+  });
+
+  syncSidebarCounters(false);
+  renderActiveAdminTab(false, onSettingsUpdated, switchTab);
 }
 
-function buildTabBtn(key, ico, label) {
+function getTimeGreeting() {
+  var hr = new Date().getHours();
+  if (hr < 11) return 'Selamat Pagi';
+  if (hr < 15) return 'Selamat Siang';
+  if (hr < 19) return 'Selamat Sore';
+  return 'Selamat Malam';
+}
+
+function buildSidebarBtn(key, ico, label, badgeId) {
   var active = adminState.tab === key ? ' active' : '';
-  return '<button type="button" class="admin-tab' + active + '" data-tab="' + key + '">' + icon(ico, 16) + ' ' + esc(label) + '</button>';
+  var badgeHtml = badgeId ? ('<span class="sidebar-nav-badge hidden" id="' + badgeId + '">0</span>') : '';
+  return '<button type="button" class="sidebar-nav-btn' + active + '" data-tab="' + key + '">' +
+    icon(ico, 17) +
+    '<span class="sidebar-nav-label">' + esc(label) + '</span>' +
+    badgeHtml +
+    '<span class="sidebar-nav-chev">' + icon('chevronRight', 14) + '</span>' +
+    '</button>';
 }
 
 function renderAdminLogin(container, navigate, onSettingsUpdated) {
-  var html = '<div class="container"><div class="card admin-login-wrap">';
-  html += '<div style="text-align:center;margin-bottom:20px;">';
-  html += '<img src="/assets/logo.jpg" alt="Cila Cakeland" class="receipt-logo" style="width:64px;height:64px;margin-bottom:10px;">';
-  html += '<h1 class="card-title" style="margin-bottom:4px;">Login Admin</h1>';
-  html += '<p class="form-hint">Masuk untuk mengelola katalog, pesanan, dan pengaturan Cila Cakeland.</p>';
+  var store = getStoreInfo();
+  var html = '<div class="admin-login-screen">';
+  html += '<div class="admin-login-card">';
+  html += '<div class="admin-login-banner">';
+  html += '<img src="' + esc(store.logoPath) + '" alt="Logo ' + esc(store.namaToko) + '">';
+  html += '<h1>' + esc(store.namaToko) + '</h1>';
+  html += '<p>Portal Manajemen Admin &bull; Terpisah dari Halaman Toko</p>';
   html += '</div>';
+  html += '<div class="admin-login-body">';
   html += '<form id="adm-login-form">';
-  html += '<div class="form-group"><label class="form-label" for="adm-user">Username</label><input type="text" id="adm-user" class="form-input" placeholder="admin" required autocomplete="username"></div>';
+  html += '<div class="form-group"><label class="form-label" for="adm-user">Username Admin</label><input type="text" id="adm-user" class="form-input" placeholder="admin" required autocomplete="username"></div>';
   html += '<div class="form-group"><label class="form-label" for="adm-pass">Password</label><input type="password" id="adm-pass" class="form-input" placeholder="Masukkan password admin" required autocomplete="current-password"></div>';
-  html += '<button type="submit" class="btn btn-cocoa btn-block" id="adm-login-btn">' + icon('shield', 16) + ' Masuk ke Panel Admin</button>';
+  html += '<button type="submit" class="btn btn-cocoa btn-block" id="adm-login-btn">' + icon('shield', 16) + ' Masuk ke Dashboard Admin</button>';
   html += '</form>';
+  html += '<a href="/" class="admin-back-store">' + icon('arrowLeft', 15) + ' Kembali ke Halaman Toko Pembeli</a>';
+  html += '</div>';
   html += '</div></div>';
 
   container.innerHTML = html;
@@ -122,45 +234,55 @@ function renderAdminLogin(container, navigate, onSettingsUpdated) {
         password: document.getElementById('adm-pass').value
       });
       setAdminSession(res.token, res.username);
-      showToast('Selamat datang, ' + res.username + '!', 'success');
+      showToast('Selamat datang kembali, ' + res.username + '!', 'success');
       renderAdminPage(container, navigate, onSettingsUpdated);
     } catch (err) {
       showToast(err.message, 'error');
       btn.disabled = false;
-      btn.innerHTML = icon('shield', 16) + ' Masuk ke Panel Admin';
+      btn.innerHTML = icon('shield', 16) + ' Masuk ke Dashboard Admin';
     }
   });
 }
 
-async function loadDashboardMetrics(forceRefresh) {
-  var slot = document.getElementById('adm-metrics-slot');
-  if (!slot) return;
+async function syncSidebarCounters(forceRefresh) {
   try {
     var d = await apiCached('admin:dashboard', 'adminGetDashboard', {}, forceRefresh);
-    var html = '';
-    html += buildMetricCard('Total Omzet (Lunas)', formatRupiah(d.totalOmzetLunas), 'cash', 'Reguler + Custom lunas');
-    html += buildMetricCard('Pesanan Aktif', String(d.pesananAktif), 'receipt', d.butuhVerifikasiQris + ' menunggu verifikasi QRIS');
-    html += buildMetricCard('Custom Cake Baru', String(d.customBaru), 'sparkles', 'Total ' + d.totalCustomCake + ' request');
-    html += buildMetricCard('Produk Aktif', String(d.produkAktif), 'cake', 'Total ' + d.totalPesananReguler + ' order reguler');
-    slot.innerHTML = html;
+    adminState.dashboardData = d;
+    updateChromeCounters(d);
   } catch (err) {
-    slot.innerHTML = '<div class="notice-box" style="grid-column:1/-1;">Gagal memuat ringkasan: ' + esc(err.message) + '</div>';
+    // Abaikan jika gagal sementara
   }
 }
 
-function buildMetricCard(label, value, ico, sub) {
-  var h = '<div class="metric-card">';
-  h += '<div class="metric-top"><span class="metric-label">' + esc(label) + '</span><span class="metric-icon">' + icon(ico, 17) + '</span></div>';
-  h += '<div class="metric-value">' + esc(value) + '</div>';
-  h += '<div class="metric-sub">' + esc(sub) + '</div>';
-  h += '</div>';
-  return h;
+function updateChromeCounters(d) {
+  if (!d) return;
+  var ordBadge = document.getElementById('adm-badge-orders');
+  if (ordBadge) {
+    ordBadge.textContent = String(d.pesananAktif || 0);
+    ordBadge.classList.toggle('hidden', !d.pesananAktif);
+  }
+  var cstBadge = document.getElementById('adm-badge-custom');
+  if (cstBadge) {
+    cstBadge.textContent = String(d.customBaru || 0);
+    cstBadge.classList.toggle('hidden', !d.customBaru);
+  }
+  var bellBadge = document.getElementById('adm-bell-badge');
+  if (bellBadge) {
+    bellBadge.textContent = String(d.butuhVerifikasiQris || 0);
+    bellBadge.classList.toggle('hidden', !d.butuhVerifikasiQris);
+  }
+  var greetSub = document.getElementById('adm-sidebar-greet-sub');
+  if (greetSub) {
+    greetSub.textContent = 'Ada ' + (d.pesananAktif || 0) + ' pesanan aktif & ' + (d.customBaru || 0) + ' request custom baru hari ini.';
+  }
 }
 
-function renderActiveAdminTab(forceRefresh, onSettingsUpdated) {
+function renderActiveAdminTab(forceRefresh, onSettingsUpdated, switchTab) {
   var content = document.getElementById('adm-tab-content');
   if (!content) return;
-  if (adminState.tab === 'produk') {
+  if (adminState.tab === 'dashboard') {
+    renderAdminDashboardOverview(content, forceRefresh, switchTab);
+  } else if (adminState.tab === 'produk') {
     renderAdminProductsTab(content, forceRefresh);
   } else if (adminState.tab === 'pesanan') {
     renderAdminOrdersTab(content, forceRefresh);
@@ -176,13 +298,288 @@ function renderActiveAdminTab(forceRefresh, onSettingsUpdated) {
 }
 
 /* ============================================================================
- * TAB 1: CRUD PRODUK (Search & Pagination Murni di Backend + Upload Foto Drive)
+ * MENU 1: DASHBOARD OVERVIEW (Ala BakeryFlow Pro — 100% Data Riil Google Sheets)
+ * ============================================================================ */
+async function renderAdminDashboardOverview(content, forceRefresh, switchTab) {
+  content.innerHTML = '<div class="card" style="text-align:center;padding:42px;">Memuat ringkasan Dashboard dari Google Sheets...</div>';
+
+  try {
+    var d = await apiCached('admin:dashboard', 'adminGetDashboard', {}, forceRefresh);
+    adminState.dashboardData = d;
+    updateChromeCounters(d);
+
+    var revSeries = Array.isArray(d.revenueSeries) ? d.revenueSeries : [];
+    var recentOrders = Array.isArray(d.recentOrders) ? d.recentOrders : [];
+    var schedule = Array.isArray(d.upcomingSchedule) ? d.upcomingSchedule : [];
+    var topProds = Array.isArray(d.topProducts) ? d.topProducts : [];
+    var lowStock = Array.isArray(d.lowStockProducts) ? d.lowStockProducts : [];
+    var ch = d.channelBreakdown || { pickup: 0, delivery: 0, custom: 0 };
+    var today = d.todaySummary || {
+      inProgress: d.pesananAktif || 0,
+      customPending: d.customBaru || 0,
+      pendingQris: d.butuhVerifikasiQris || 0,
+      todayRevenue: 0,
+      completedTotal: 0
+    };
+
+    var h = '';
+
+    // ROW 1: 4 KPI CARDS (Grid 2 col di HP, 4 col di PC)
+    h += '<div class="metrics-grid">';
+    h += buildKpiCard('Total Pendapatan', formatRupiah(d.totalOmzetLunas), 'Transaksi lunas tercatat', 'cash', 'pink', false);
+    h += buildKpiCard('Total Pesanan', String((d.totalPesananReguler || 0) + (d.totalCustomCake || 0)), (d.pesananAktif || 0) + ' pesanan aktif', 'bag', 'rose', false);
+    h += buildKpiCard('Sedang Diproses', String(d.sedangDiproses !== undefined ? d.sedangDiproses : (d.pesananAktif || 0)), (d.butuhVerifikasiQris || 0) + ' menunggu cek QRIS', 'cake', 'gold', true);
+    h += buildKpiCard('Pelanggan & Custom', String(d.pelangganUnik !== undefined ? d.pelangganUnik : (d.produkAktif || 0)), (d.customBaru || 0) + ' request custom baru', 'users', 'cocoa', false);
+    h += '</div>';
+
+    // ROW 2: REVENUE CHART + RECENT ORDERS + PRODUCTION SCHEDULE
+    h += '<div class="dash-bento-mid">';
+
+    // 2A. Grafik Pendapatan (7 Hari Terakhir)
+    h += '<div class="dash-card">';
+    h += '<div class="dash-card-head"><span class="dash-card-title">Ringkasan Pendapatan</span><span class="badge badge-pink">7 Hari Terakhir</span></div>';
+    h += '<div class="chart-wrap">' + buildRevenueChartSvg(revSeries) + '</div>';
+    h += '</div>';
+
+    // 2B. Pesanan Terbaru
+    h += '<div class="dash-card">';
+    h += '<div class="dash-card-head"><span class="dash-card-title">Pesanan Terbaru</span><button type="button" class="dash-link-btn" id="dash-view-all-orders">Lihat Semua</button></div>';
+    h += '<div class="dash-list">';
+    if (recentOrders.length === 0) {
+      h += '<div class="form-hint" style="padding:18px 0;text-align:center;">Belum ada pesanan reguler masuk.</div>';
+    } else {
+      for (var r = 0; r < Math.min(4, recentOrders.length); r++) {
+        var ro = recentOrders[r];
+        var firstItem = (ro.items && ro.items.length > 0) ? ro.items[0].nama : 'Pesanan Kue';
+        h += '<div class="dash-list-row clickable" data-dash-order="' + r + '">';
+        h += '<div class="author-avatar" style="width:36px;height:36px;font-size:12px;">' + icon('cake', 16) + '</div>';
+        h += '<div class="dash-row-main">';
+        h += '<div class="dash-row-title cell-mono" style="font-size:12px;">' + esc(ro.orderId) + '</div>';
+        h += '<div class="dash-row-sub">' + esc(ro.namaPelanggan) + ' &bull; ' + esc(firstItem) + '</div>';
+        h += '</div>';
+        h += '<span class="badge ' + statusBadgeClass(ro.statusPesanan) + '">' + esc(ro.statusPesanan) + '</span>';
+        h += '</div>';
+      }
+    }
+    h += '</div></div>';
+
+    // 2C. Jadwal Produksi & Pengiriman
+    h += '<div class="dash-card">';
+    h += '<div class="dash-card-head"><span class="dash-card-title">Jadwal Produksi &amp; Kirim</span><button type="button" class="dash-link-btn" id="dash-view-schedule">Kelola</button></div>';
+    if (schedule.length === 0) {
+      h += '<div class="form-hint" style="padding:18px 0;text-align:center;">Tidak ada antrean jadwal produksi aktif.</div>';
+    } else {
+      h += '<div class="schedule-list">';
+      for (var sc = 0; sc < Math.min(4, schedule.length); sc++) {
+        var si = schedule[sc];
+        h += '<div class="schedule-item">';
+        h += '<div style="min-width:0;flex:1;">';
+        h += '<div class="cell-mono" style="font-size:11px;color:var(--pink-600);">' + esc(si.jadwal || '-') + '</div>';
+        h += '<div class="dash-row-title">' + esc(si.title) + '</div>';
+        h += '<div class="dash-row-sub">' + esc(si.subtitle) + '</div>';
+        h += '</div>';
+        h += '<span class="badge ' + statusBadgeClass(si.status) + '">' + esc(si.status) + '</span>';
+        h += '</div>';
+      }
+      h += '</div>';
+    }
+    h += '</div>';
+    h += '</div>';
+
+    // ROW 3: TOP PRODUCTS + LOW STOCK + PICKUP/DELIVERY DONUT + TODAY'S HIGHLIGHTS
+    h += '<div class="dash-bento-bottom">';
+
+    // 3A. Produk Terlaris
+    h += '<div class="dash-card">';
+    h += '<div class="dash-card-head"><span class="dash-card-title">Produk Terlaris</span><button type="button" class="dash-link-btn" id="dash-view-prods">Semua</button></div>';
+    h += '<div class="dash-list">';
+    if (topProds.length === 0) {
+      h += '<div class="form-hint" style="padding:14px 0;text-align:center;">Belum ada produk aktif.</div>';
+    } else {
+      for (var tp = 0; tp < topProds.length; tp++) {
+        var pr = topProds[tp];
+        h += '<div class="dash-list-row">';
+        h += '<img src="' + esc(pr.fotoUrl || getPlaceholderImg()) + '" alt="' + esc(pr.nama) + '" class="thumb-sm" style="width:36px;height:36px;" onerror="this.src=\'' + esc(getPlaceholderImg()) + '\'">';
+        h += '<div class="dash-row-main"><div class="dash-row-title">' + esc(pr.nama) + '</div><div class="dash-row-sub">' + (pr.soldQty > 0 ? (pr.soldQty + ' terjual') : ('Stok ' + pr.stok)) + '</div></div>';
+        h += '<div style="font-weight:800;font-size:12.5px;white-space:nowrap;">' + esc(formatRupiah(pr.harga)) + '</div>';
+        h += '</div>';
+      }
+    }
+    h += '</div></div>';
+
+    // 3B. Pantauan Stok Produk
+    h += '<div class="dash-card">';
+    h += '<div class="dash-card-head"><span class="dash-card-title">Pantauan Stok</span><span class="badge badge-warning">Stok Terendah</span></div>';
+    h += '<div class="dash-list">';
+    if (lowStock.length === 0) {
+      h += '<div class="form-hint" style="padding:14px 0;text-align:center;">Belum ada data produk.</div>';
+    } else {
+      for (var ls = 0; ls < lowStock.length; ls++) {
+        var lp = lowStock[ls];
+        var stLbl = lp.stok <= 0 ? 'Habis' : (lp.stok <= 5 ? 'Menipis' : 'Aman');
+        var stCls = lp.stok <= 0 ? 'badge-danger' : (lp.stok <= 5 ? 'badge-warning' : 'badge-success');
+        h += '<div class="dash-list-row clickable" data-dash-stock="1">';
+        h += '<div class="dash-row-main"><div class="dash-row-title">' + esc(lp.nama) + '</div><div class="dash-row-sub">Sisa ' + lp.stok + ' pcs &bull; ' + esc(lp.kategori) + '</div></div>';
+        h += '<span class="badge ' + stCls + '">' + stLbl + '</span>';
+        h += '</div>';
+      }
+    }
+    h += '</div></div>';
+
+    // 3C. Donut Chart Pick Up vs Delivery vs Custom
+    h += '<div class="dash-card">';
+    h += '<div class="dash-card-head"><span class="dash-card-title">Pick Up &amp; Delivery</span></div>';
+    h += buildChannelDonutHtml(ch);
+    h += '</div>';
+
+    // 3D. Kartu Pink Ringkasan Hari Ini (Today's Highlights)
+    h += '<div class="highlights-card">';
+    h += '<div>';
+    h += '<div class="highlights-title"><span>Ringkasan Hari Ini</span>' + icon('cake', 20) + '</div>';
+    h += '<div class="highlights-list">';
+    h += buildHighlightRow((today.inProgress || 0) + ' pesanan reguler aktif');
+    h += buildHighlightRow((today.customPending || 0) + ' custom cake menunggu harga');
+    h += buildHighlightRow((today.pendingQris || 0) + ' bukti QRIS perlu dicek');
+    h += buildHighlightRow('Omzet hari ini: ' + formatRupiah(today.todayRevenue || 0));
+    h += '</div>';
+    h += '</div>';
+    h += '<button type="button" class="btn btn-white btn-block btn-sm" id="dash-btn-manage-orders">Kelola Pesanan ' + icon('arrowRight', 15) + '</button>';
+    h += '</div>';
+
+    h += '</div>';
+    content.innerHTML = h;
+
+    // Bind Dashboard Shortcuts
+    document.getElementById('dash-view-all-orders').addEventListener('click', function () { switchTab('pesanan', false); });
+    document.getElementById('dash-view-schedule').addEventListener('click', function () { switchTab('pesanan', false); });
+    document.getElementById('dash-view-prods').addEventListener('click', function () { switchTab('produk', false); });
+    document.getElementById('dash-btn-manage-orders').addEventListener('click', function () { switchTab('pesanan', false); });
+
+    var stockRows = content.querySelectorAll('[data-dash-stock]');
+    for (var sr = 0; sr < stockRows.length; sr++) {
+      stockRows[sr].addEventListener('click', function () { switchTab('produk', false); });
+    }
+
+    var recRows = content.querySelectorAll('[data-dash-order]');
+    for (var rr = 0; rr < recRows.length; rr++) {
+      recRows[rr].addEventListener('click', function (ev) {
+        var idx = parseInt(ev.currentTarget.getAttribute('data-dash-order'), 10);
+        if (recentOrders[idx]) {
+          openOrderUpdateModal(recentOrders[idx], function () {
+            invalidateCache('admin:');
+            renderAdminDashboardOverview(content, true, switchTab);
+          });
+        }
+      });
+    }
+  } catch (err) {
+    content.innerHTML = '<div class="notice-box">Gagal memuat Dashboard: ' + esc(err.message) + '</div>';
+  }
+}
+
+function buildKpiCard(label, value, sub, ico, colorCls, mutedSub) {
+  var h = '<div class="metric-card">';
+  h += '<div class="metric-info">';
+  h += '<div class="metric-label">' + esc(label) + '</div>';
+  h += '<div class="metric-value">' + esc(value) + '</div>';
+  h += '<div class="metric-sub' + (mutedSub ? ' muted' : '') + '">' + esc(sub) + '</div>';
+  h += '</div>';
+  h += '<div class="metric-circle ' + colorCls + '">' + icon(ico, 22) + '</div>';
+  h += '</div>';
+  return h;
+}
+
+function buildHighlightRow(text) {
+  return '<div class="highlight-line"><span class="highlight-check">' + icon('check', 12) + '</span><span>' + esc(text) + '</span></div>';
+}
+
+function buildRevenueChartSvg(series) {
+  if (!series || series.length === 0) {
+    return '<div class="form-hint" style="text-align:center;padding:28px 0;">Data grafik 7 hari akan tampil setelah <code>code.gs</code> diperbarui &amp; transaksi lunas tercatat.</div>';
+  }
+  var w = 360;
+  var h = 165;
+  var padL = 12;
+  var padR = 12;
+  var padT = 18;
+  var padB = 28;
+  var innerW = w - padL - padR;
+  var innerH = h - padT - padB;
+
+  var maxVal = 0;
+  for (var i = 0; i < series.length; i++) {
+    if ((Number(series[i].total) || 0) > maxVal) maxVal = Number(series[i].total) || 0;
+  }
+  var scaleMax = maxVal > 0 ? maxVal * 1.15 : 100000;
+
+  var pts = [];
+  for (var j = 0; j < series.length; j++) {
+    var x = padL + (series.length === 1 ? innerW / 2 : (j * innerW) / (series.length - 1));
+    var val = Number(series[j].total) || 0;
+    var y = padT + innerH - (val / scaleMax) * innerH;
+    pts.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, label: series[j].label, val: val });
+  }
+
+  var linePath = 'M ' + pts[0].x + ' ' + pts[0].y;
+  for (var k = 1; k < pts.length; k++) {
+    linePath += ' L ' + pts[k].x + ' ' + pts[k].y;
+  }
+  var areaPath = linePath + ' L ' + pts[pts.length - 1].x + ' ' + (padT + innerH) + ' L ' + pts[0].x + ' ' + (padT + innerH) + ' Z';
+
+  var svg = '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" xmlns="http://www.w3.org/2000/svg">';
+  svg += '<defs><linearGradient id="cilaRevGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#E05280" stop-opacity="0.32"/><stop offset="100%" stop-color="#E05280" stop-opacity="0.02"/></linearGradient></defs>';
+  svg += '<line x1="' + padL + '" y1="' + (padT + innerH) + '" x2="' + (w - padR) + '" y2="' + (padT + innerH) + '" stroke="#FADCE6" stroke-width="1"/>';
+  svg += '<line x1="' + padL + '" y1="' + (padT + innerH / 2) + '" x2="' + (w - padR) + '" y2="' + (padT + innerH / 2) + '" stroke="#FCEAF0" stroke-dasharray="3 3" stroke-width="1"/>';
+  svg += '<path d="' + areaPath + '" fill="url(#cilaRevGrad)"/>';
+  svg += '<path d="' + linePath + '" fill="none" stroke="#E05280" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+
+  for (var m = 0; m < pts.length; m++) {
+    svg += '<circle cx="' + pts[m].x + '" cy="' + pts[m].y + '" r="4" fill="#FFFFFF" stroke="#E05280" stroke-width="2.2"><title>' + esc(pts[m].label + ': ' + formatRupiah(pts[m].val)) + '</title></circle>';
+    svg += '<text x="' + pts[m].x + '" y="' + (h - 8) + '" text-anchor="middle" fill="#7A4E52" font-size="9.5" font-weight="600">' + esc(pts[m].label) + '</text>';
+  }
+  svg += '</svg>';
+  return svg;
+}
+
+function buildChannelDonutHtml(ch) {
+  var p = Number(ch.pickup) || 0;
+  var d = Number(ch.delivery) || 0;
+  var c = Number(ch.custom) || 0;
+  var total = p + d + c;
+  var r = 40;
+  var circ = 2 * Math.PI * r;
+
+  var pLen = total > 0 ? (p / total) * circ : 0;
+  var dLen = total > 0 ? (d / total) * circ : 0;
+  var cLen = total > 0 ? (c / total) * circ : 0;
+
+  var svg = '<svg width="110" height="110" viewBox="0 0 110 110">';
+  svg += '<circle cx="55" cy="55" r="' + r + '" fill="none" stroke="#FCE7EE" stroke-width="15"/>';
+  if (total > 0) {
+    svg += '<circle cx="55" cy="55" r="' + r + '" fill="none" stroke="#E05280" stroke-width="15" stroke-dasharray="' + pLen + ' ' + circ + '" transform="rotate(-90 55 55)"/>';
+    svg += '<circle cx="55" cy="55" r="' + r + '" fill="none" stroke="#EAB354" stroke-width="15" stroke-dasharray="' + dLen + ' ' + circ + '" stroke-dashoffset="' + (-pLen) + '" transform="rotate(-90 55 55)"/>';
+    svg += '<circle cx="55" cy="55" r="' + r + '" fill="none" stroke="#4A1C24" stroke-width="15" stroke-dasharray="' + cLen + ' ' + circ + '" stroke-dashoffset="' + (-(pLen + dLen)) + '" transform="rotate(-90 55 55)"/>';
+  }
+  svg += '<text x="55" y="52" text-anchor="middle" fill="#4A1C24" font-size="16" font-weight="800">' + total + '</text>';
+  svg += '<text x="55" y="66" text-anchor="middle" fill="#7A4E52" font-size="9.5" font-weight="600">Total</text>';
+  svg += '</svg>';
+
+  var h = '<div class="donut-wrap">' + svg;
+  h += '<div class="donut-legend">';
+  h += '<div class="legend-item"><span class="legend-dot" style="background:#E05280;"></span><div><strong>Pick Up</strong><div class="dash-row-sub">' + p + ' pesanan</div></div></div>';
+  h += '<div class="legend-item"><span class="legend-dot" style="background:#EAB354;"></span><div><strong>Delivery</strong><div class="dash-row-sub">' + d + ' pesanan</div></div></div>';
+  h += '<div class="legend-item"><span class="legend-dot" style="background:#4A1C24;"></span><div><strong>Custom Cake</strong><div class="dash-row-sub">' + c + ' request</div></div></div>';
+  h += '</div></div>';
+  return h;
+}
+
+/* ============================================================================
+ * MENU 2: CRUD PRODUK & STOK (Search & Pagination Backend + Foto Drive + Varian)
  * ============================================================================ */
 async function renderAdminProductsTab(content, forceRefresh) {
-  var html = '<div class="toolbar">';
-  html += '<div class="search-box"><span class="search-ico">' + icon('search', 16) + '</span><input type="search" id="adm-prod-search" value="' + esc(adminState.prodQuery.search) + '" placeholder="Cari ID atau nama produk..."></div>';
-  html += '<button type="button" class="btn btn-pink btn-sm" id="adm-btn-add-prod">' + icon('plus', 16) + ' Tambah Produk Baru</button>';
-  html += '</div>';
+  var html = '<div class="admin-page-head"><div><h1 class="admin-page-title">Produk &amp; Stok</h1><p class="admin-page-sub">Tambah, edit harga/ukuran, atur stok, dan unggah foto kue ke Google Drive.</p></div>';
+  html += '<button type="button" class="btn btn-pink btn-sm" id="adm-btn-add-prod">' + icon('plus', 16) + ' Tambah Produk Baru</button></div>';
+  html += '<div class="toolbar"><div class="search-box"><span class="search-ico">' + icon('search', 16) + '</span><input type="search" id="adm-prod-search" value="' + esc(adminState.prodQuery.search) + '" placeholder="Cari ID atau nama produk..."></div></div>';
   html += '<div id="adm-prod-table-slot"><div class="card" style="text-align:center;padding:28px;">Memuat produk...</div></div>';
   content.innerHTML = html;
 
@@ -191,7 +588,7 @@ async function renderAdminProductsTab(content, forceRefresh) {
       invalidateCache('admin:');
       invalidateCache('products:');
       invalidateCache('init');
-      loadDashboardMetrics(true);
+      syncSidebarCounters(true);
       loadAdminProductsList(true);
     });
   });
@@ -261,7 +658,7 @@ async function loadAdminProductsList(forceRefresh) {
           invalidateCache('admin:');
           invalidateCache('products:');
           invalidateCache('init');
-          loadDashboardMetrics(true);
+          syncSidebarCounters(true);
           loadAdminProductsList(true);
         });
       });
@@ -279,7 +676,7 @@ async function loadAdminProductsList(forceRefresh) {
           invalidateCache('products:');
           invalidateCache('init');
           showToast('Produk berhasil dihapus.', 'success');
-          loadDashboardMetrics(true);
+          syncSidebarCounters(true);
           loadAdminProductsList(true);
         } catch (err) {
           showToast(err.message, 'error');
@@ -305,11 +702,11 @@ function openProductModal(product, onSaved) {
   html += '<div class="form-group full"><label class="form-label">Nama Produk *</label><input type="text" id="pm-nama" class="form-input" value="' + esc(p.nama) + '" required></div>';
   html += '<div class="form-group"><label class="form-label">Kategori *</label><input type="text" id="pm-kat" class="form-input" value="' + esc(p.kategori) + '" placeholder="Birthday Cake, Cupcake, Bento Cake..." required></div>';
   html += '<div class="form-group"><label class="form-label">Tipe Ketersediaan</label><select id="pm-tipe" class="form-select"><option value="Ready Stock"' + (p.tipe === 'Ready Stock' ? ' selected' : '') + '>Ready Stock</option><option value="Pre-Order"' + (p.tipe === 'Pre-Order' ? ' selected' : '') + '>Pre-Order</option></select></div>';
-  html += '<div class="form-group"><label class="form-label">Harga Dasar (Rp) *</label><input type="number" id="pm-harga" class="form-input" value="' + esc(p.harga) + '" min="0" required><span class="form-hint">Otomatis mengikuti harga terendah jika pakai ukuran</span></div>';
+  html += '<div class="form-group"><label class="form-label">Harga Dasar (Rp) *</label><input type="number" id="pm-harga" class="form-input" value="' + esc(p.harga) + '" min="0" required><span class="form-hint">Otomatis mengikuti harga terendah jika pakai ukuran khusus</span></div>';
   html += '<div class="form-group"><label class="form-label">Stok *</label><input type="number" id="pm-stok" class="form-input" value="' + esc(p.stok) + '" min="0" required></div>';
   html += '<div class="form-group full"><div class="admin-variant-box">';
   html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">';
-  html += '<div><div class="form-label" style="margin:0;">Pilihan Ukuran &amp; Harga Berbeda (Opsional)</div><span class="form-hint">Kosongkan jika produk hanya memiliki 1 harga tetap.</span></div>';
+  html += '<div><div class="form-label" style="margin:0;">Pilihan Ukuran Khusus Produk (Opsional)</div><span class="form-hint">Kosongkan bila produk memakai Master Ukuran di Tab Ukuran &amp; Harga.</span></div>';
   html += '<button type="button" class="mini-btn primary" id="pm-add-variant">' + icon('plus', 13) + ' Tambah Ukuran</button>';
   html += '</div>';
   html += '<div id="pm-variants-list"></div>';
@@ -333,7 +730,7 @@ function openProductModal(product, onSaved) {
     var slot = document.getElementById('pm-variants-list');
     if (!slot) return;
     if (variants.length === 0) {
-      slot.innerHTML = '<div class="form-hint" style="padding:4px 0;">Belum ada varian ukuran (menggunakan 1 harga dasar di atas).</div>';
+      slot.innerHTML = '<div class="form-hint" style="padding:4px 0;">Belum ada varian ukuran khusus pada produk ini.</div>';
       return;
     }
     var vh = '';
@@ -349,23 +746,20 @@ function openProductModal(product, onSaved) {
     var ukInputs = slot.querySelectorAll('.pm-var-uk');
     for (var u = 0; u < ukInputs.length; u++) {
       ukInputs[u].addEventListener('input', function (ev) {
-        var idx = parseInt(ev.currentTarget.getAttribute('data-vidx'), 10);
-        variants[idx].ukuran = ev.currentTarget.value;
+        variants[parseInt(ev.currentTarget.getAttribute('data-vidx'), 10)].ukuran = ev.currentTarget.value;
       });
     }
     var hgInputs = slot.querySelectorAll('.pm-var-hg');
     for (var g = 0; g < hgInputs.length; g++) {
       hgInputs[g].addEventListener('input', function (ev) {
-        var idx = parseInt(ev.currentTarget.getAttribute('data-vidx'), 10);
-        variants[idx].harga = ev.currentTarget.value;
+        variants[parseInt(ev.currentTarget.getAttribute('data-vidx'), 10)].harga = ev.currentTarget.value;
         syncLowestPrice();
       });
     }
     var delBtns = slot.querySelectorAll('.pm-var-del');
     for (var d = 0; d < delBtns.length; d++) {
       delBtns[d].addEventListener('click', function (ev) {
-        var idx = parseInt(ev.currentTarget.getAttribute('data-vidx'), 10);
-        variants.splice(idx, 1);
+        variants.splice(parseInt(ev.currentTarget.getAttribute('data-vidx'), 10), 1);
         renderVariantRows();
         syncLowestPrice();
       });
@@ -456,11 +850,12 @@ function openProductModal(product, onSaved) {
 }
 
 /* ============================================================================
- * TAB 2: PESANAN REGULER (Verifikasi QRIS, Ubah Status, Struk, Chat WA)
+ * MENU 3: PESANAN REGULER (Verifikasi QRIS, Ubah Status, Struk, Chat WA)
  * ============================================================================ */
 async function renderAdminOrdersTab(content, forceRefresh) {
   var q = adminState.orderQuery;
-  var html = '<div class="toolbar">';
+  var html = '<div class="admin-page-head"><div><h1 class="admin-page-title">Pesanan Reguler</h1><p class="admin-page-sub">Verifikasi bukti transfer QRIS, perbarui status pengerjaan, dan cetak struk pelanggan.</p></div></div>';
+  html += '<div class="toolbar">';
   html += '<div class="search-box"><span class="search-ico">' + icon('search', 16) + '</span><input type="search" id="adm-ord-search" value="' + esc(q.search) + '" placeholder="Cari No. Order, Struk, Nama, WA..."></div>';
   html += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
   html += '<select id="adm-ord-status" class="form-select" style="width:auto;padding:8px 12px;font-size:13px;">';
@@ -552,7 +947,7 @@ async function loadAdminOrdersList(forceRefresh) {
         openOrderUpdateModal(items[idx], function () {
           invalidateCache('admin:');
           invalidateCache('products:');
-          loadDashboardMetrics(true);
+          syncSidebarCounters(true);
           loadAdminOrdersList(true);
         });
       });
@@ -639,11 +1034,12 @@ function openOrderUpdateModal(order, onSaved) {
 }
 
 /* ============================================================================
- * TAB 3: CUSTOM CAKE (Tetapkan Harga Final Admin, Status, Struk, WA Penawaran)
+ * MENU 4: CUSTOM CAKE (Tetapkan Harga Final Admin, Status, Struk, WA Penawaran)
  * ============================================================================ */
 async function renderAdminCustomTab(content, forceRefresh) {
   var q = adminState.customQuery;
-  var html = '<div class="toolbar">';
+  var html = '<div class="admin-page-head"><div><h1 class="admin-page-title">Request Custom Cake</h1><p class="admin-page-sub">Tinjau foto referensi desain, tentukan harga final, terbitkan struk, dan kirim penawaran via WA.</p></div></div>';
+  html += '<div class="toolbar">';
   html += '<div class="search-box"><span class="search-ico">' + icon('search', 16) + '</span><input type="search" id="adm-cst-search" value="' + esc(q.search) + '" placeholder="Cari ID Custom, Nama, WA, Tema..."></div>';
   html += '<select id="adm-cst-status" class="form-select" style="width:auto;padding:8px 12px;font-size:13px;">';
   ['Semua', 'Menunggu Penawaran', 'Menunggu Pembayaran', 'Diproses', 'Siap Diambil', 'Dikirim', 'Selesai', 'Dibatalkan'].forEach(function (st) {
@@ -732,7 +1128,7 @@ async function loadAdminCustomList(forceRefresh) {
         var idx = parseInt(ev.currentTarget.getAttribute('data-edit-cst'), 10);
         openCustomUpdateModal(items[idx], function () {
           invalidateCache('admin:');
-          loadDashboardMetrics(true);
+          syncSidebarCounters(true);
           loadAdminCustomList(true);
         });
       });
@@ -752,12 +1148,12 @@ async function loadAdminCustomList(forceRefresh) {
 
 function openCustomUpdateModal(c, onSaved) {
   var root = document.getElementById('dialog-modal-root');
+  var modalIsian = (c.isianKrim && c.isianKrim !== '-') ? (' • ' + esc(c.isianKrim)) : '';
   var html = '<div class="modal-backdrop" id="cst-mod-bg"><div class="dialog-modal">';
   html += '<div class="receipt-modal-head"><span class="receipt-modal-title">Atur Harga &amp; Status ' + esc(c.customId) + '</span><button type="button" class="modal-close-btn" id="btn-close-cmod">' + icon('close', 20) + '</button></div>';
   html += '<form id="cst-mod-form"><div class="dialog-body">';
   html += '<div class="notice-box" style="margin-bottom:14px;">';
   html += '<strong>' + esc(c.namaPelanggan) + '</strong> (' + esc(c.noWA) + ')<br>';
-  var modalIsian = (c.isianKrim && c.isianKrim !== '-') ? (' • ' + esc(c.isianKrim)) : '';
   html += '<strong>Spesifikasi:</strong> ' + esc(c.ukuranKue) + ' • ' + esc(c.rasaBase) + modalIsian + '<br>';
   html += '<strong>Tema/Tulisan:</strong> ' + esc(c.temaTulisan) + '<br>';
   html += '<strong>Estimasi Harga Dasar (termasuk ongkir ' + esc(formatRupiah(c.ongkir)) + '):</strong> ' + esc(formatRupiah(c.estimasiHargaDasar));
@@ -820,7 +1216,7 @@ function openCustomUpdateModal(c, onSaved) {
 }
 
 /* ============================================================================
- * TAB 3B: MASTER UKURAN & HARGA (Terpisah: Produk Biasa vs Custom Cake)
+ * MENU 5: MASTER UKURAN & HARGA (Terpisah: Produk Biasa vs Custom Cake)
  * ============================================================================ */
 async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
   content.innerHTML = '<div class="card" style="text-align:center;padding:28px;">Memuat daftar ukuran &amp; harga...</div>';
@@ -846,12 +1242,7 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
         activeRasa.push(refItem);
       }
     }
-    // Sinkronkan langsung ke state storefront agar Checkout & Custom langsung membaca data terbaru (0 detik)
-    state.customRefs = {
-      Ukuran: activeCustom,
-      Rasa: activeRasa,
-      UkuranProduk: activeRegular
-    };
+    state.customRefs = { Ukuran: activeCustom, Rasa: activeRasa, UkuranProduk: activeRegular };
 
     function buildSizeCard(title, desc, btnId, btnLabel, list, prefix) {
       var c = '<div class="card" style="margin-bottom:20px;">';
@@ -881,23 +1272,9 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
       return c;
     }
 
-    var h = '';
-    h += buildSizeCard(
-      'Ukuran & Harga — Produk Biasa (Checkout)',
-      'Hanya tampil pada dropdown <strong>Checkout Produk Biasa</strong> (terpisah dari Custom Cake).',
-      'adm-add-reg-size',
-      'Tambah Ukuran Produk Biasa',
-      regularSizes,
-      'regsize'
-    );
-    h += buildSizeCard(
-      'Ukuran & Harga — Custom Cake',
-      'Hanya tampil pada dropdown <strong>Request Custom Cake</strong> (terpisah dari Produk Biasa).',
-      'adm-add-cst-size',
-      'Tambah Ukuran Custom Cake',
-      customSizes,
-      'cstsize'
-    );
+    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Ukuran &amp; Harga</h1><p class="admin-page-sub">Kelola daftar ukuran secara terpisah untuk Checkout Produk Biasa dan Request Custom Cake.</p></div></div>';
+    h += buildSizeCard('Ukuran & Harga — Produk Biasa (Checkout)', 'Hanya tampil pada dropdown <strong>Checkout Produk Biasa</strong> (terpisah dari Custom Cake).', 'adm-add-reg-size', 'Tambah Ukuran Produk Biasa', regularSizes, 'regsize');
+    h += buildSizeCard('Ukuran & Harga — Custom Cake', 'Hanya tampil pada dropdown <strong>Request Custom Cake</strong> (terpisah dari Produk Biasa).', 'adm-add-cst-size', 'Tambah Ukuran Custom Cake', customSizes, 'cstsize');
     content.innerHTML = h;
 
     var reloadSizes = function () {
@@ -910,7 +1287,6 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
     document.getElementById('adm-add-reg-size').addEventListener('click', function () {
       openCustomRefModal({ id: '', tipe: 'UkuranProduk', nama: '', harga: '', status: 'Aktif' }, reloadSizes, true);
     });
-
     document.getElementById('adm-add-cst-size').addEventListener('click', function () {
       openCustomRefModal({ id: '', tipe: 'Ukuran', nama: '', harga: '', status: 'Aktif' }, reloadSizes, true);
     });
@@ -918,19 +1294,15 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
     var eRegBtns = content.querySelectorAll('[data-edit-regsize]');
     for (var er = 0; er < eRegBtns.length; er++) {
       eRegBtns[er].addEventListener('click', function (ev) {
-        var idx = parseInt(ev.currentTarget.getAttribute('data-edit-regsize'), 10);
-        openCustomRefModal(regularSizes[idx], reloadSizes, true);
+        openCustomRefModal(regularSizes[parseInt(ev.currentTarget.getAttribute('data-edit-regsize'), 10)], reloadSizes, true);
       });
     }
-
     var eCstBtns = content.querySelectorAll('[data-edit-cstsize]');
     for (var ec = 0; ec < eCstBtns.length; ec++) {
       eCstBtns[ec].addEventListener('click', function (ev) {
-        var idx = parseInt(ev.currentTarget.getAttribute('data-edit-cstsize'), 10);
-        openCustomRefModal(customSizes[idx], reloadSizes, true);
+        openCustomRefModal(customSizes[parseInt(ev.currentTarget.getAttribute('data-edit-cstsize'), 10)], reloadSizes, true);
       });
     }
-
     var dBtns = content.querySelectorAll('[data-del-size]');
     for (var d = 0; d < dBtns.length; d++) {
       dBtns[d].addEventListener('click', async function (ev) {
@@ -951,7 +1323,7 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
 }
 
 /* ============================================================================
- * TAB 4: ZONA ONGKIR (CRUD)
+ * MENU 6: ZONA ONGKIR (CRUD)
  * ============================================================================ */
 async function renderAdminZonesTab(content, forceRefresh, onSettingsUpdated) {
   content.innerHTML = '<div class="card" style="text-align:center;padding:28px;">Memuat zona ongkir...</div>';
@@ -959,7 +1331,7 @@ async function renderAdminZonesTab(content, forceRefresh, onSettingsUpdated) {
     var master = await apiCached('admin:master', 'adminGetMasterData', {}, forceRefresh);
     var zones = master.zones || [];
 
-    var h = '<div class="toolbar"><h2 class="card-title" style="margin:0;">Daftar Zona Ongkir Delivery</h2>';
+    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Zona Ongkir Delivery</h1><p class="admin-page-sub">Atur wilayah pengiriman dan tarif ongkir otomatis untuk pelanggan.</p></div>';
     h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-zone">' + icon('plus', 15) + ' Tambah Zona</button></div>';
     h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Nama Zona / Wilayah</th><th>Tarif Ongkir</th><th>Estimasi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
     for (var i = 0; i < zones.length; i++) {
@@ -988,15 +1360,12 @@ async function renderAdminZonesTab(content, forceRefresh, onSettingsUpdated) {
     document.getElementById('adm-add-zone').addEventListener('click', function () {
       openZoneModal(null, reloadZones);
     });
-
     var eBtns = content.querySelectorAll('[data-edit-zone]');
     for (var e = 0; e < eBtns.length; e++) {
       eBtns[e].addEventListener('click', function (ev) {
-        var idx = parseInt(ev.currentTarget.getAttribute('data-edit-zone'), 10);
-        openZoneModal(zones[idx], reloadZones);
+        openZoneModal(zones[parseInt(ev.currentTarget.getAttribute('data-edit-zone'), 10)], reloadZones);
       });
     }
-
     var dBtns = content.querySelectorAll('[data-del-zone]');
     for (var d = 0; d < dBtns.length; d++) {
       dBtns[d].addEventListener('click', async function (ev) {
@@ -1056,7 +1425,7 @@ function openZoneModal(zone, onSaved) {
 }
 
 /* ============================================================================
- * TAB 5: PENGATURAN TOKO (QRIS, INFO TOKO, PASSWORD), TESTIMONI & HARGA CUSTOM
+ * MENU 7: PENGATURAN TOKO, QRIS, TESTIMONI, RASA CUSTOM & PASSWORD
  * ============================================================================ */
 async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) {
   content.innerHTML = '<div class="card" style="text-align:center;padding:28px;">Memuat pengaturan toko...</div>';
@@ -1067,9 +1436,9 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     var refs = master.customRefs || [];
     var qrisBase64 = '';
 
-    var h = '<div style="display:flex;flex-direction:column;gap:22px;">';
+    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Pengaturan &amp; Testimoni</h1><p class="admin-page-sub">Kelola profil toko, gambar QRIS, testimoni pelanggan, rasa custom cake, dan keamanan akun.</p></div></div>';
+    h += '<div style="display:flex;flex-direction:column;gap:20px;">';
 
-    // 1. Pengaturan Toko & Upload QRIS
     h += '<form class="card" id="adm-settings-form">';
     h += '<h2 class="card-title">Profil Toko, Struk &amp; Gambar QRIS</h2>';
     h += '<div class="form-grid">';
@@ -1087,7 +1456,6 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     h += '<button type="submit" class="btn btn-cocoa btn-sm" id="btn-save-settings">' + icon('check', 15) + ' Simpan Pengaturan Toko</button>';
     h += '</form>';
 
-    // 2. Kelola Testimoni Home Page
     h += '<div class="card">';
     h += '<div class="toolbar" style="margin-bottom:14px;"><h2 class="card-title" style="margin:0;">Testimoni Pelanggan (Home Page)</h2>';
     h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-testi">' + icon('plus', 15) + ' Tambah Testimoni</button></div>';
@@ -1100,21 +1468,19 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     }
     h += '</tbody></table></div></div>';
 
-    // 3. Referensi Harga Dasar Custom Cake
     h += '<div class="card">';
-    h += '<div class="toolbar" style="margin-bottom:14px;"><h2 class="card-title" style="margin:0;">Daftar Harga Dasar Custom Cake</h2>';
-    h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-ref">' + icon('plus', 15) + ' Tambah Pilihan</button></div>';
-    h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tipe</th><th>Nama Pilihan</th><th>Harga Dasar / Tambahan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+    h += '<div class="toolbar" style="margin-bottom:14px;"><h2 class="card-title" style="margin:0;">Daftar Rasa Base Cake (Custom Cake)</h2>';
+    h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-ref">' + icon('plus', 15) + ' Tambah Rasa</button></div>';
+    h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tipe</th><th>Nama Rasa</th><th>Biaya Tambahan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
     for (var r = 0; r < refs.length; r++) {
       var rf = refs[r];
-      if (rf.tipe === 'Isian' || rf.tipe === 'UkuranProduk') continue;
+      if (rf.tipe !== 'Rasa') continue;
       h += '<tr><td><span class="badge badge-pink">' + esc(rf.tipe) + '</span></td><td style="font-weight:700;">' + esc(rf.nama) + '</td><td>' + esc(formatRupiah(rf.harga)) + '</td>';
       h += '<td><span class="badge ' + statusBadgeClass(rf.status) + '">' + esc(rf.status) + '</span></td>';
       h += '<td><div class="action-btns"><button type="button" class="mini-btn" data-edit-ref="' + r + '">Edit</button><button type="button" class="mini-btn danger" data-del-ref="' + esc(rf.id) + '">Hapus</button></div></td></tr>';
     }
     h += '</tbody></table></div></div>';
 
-    // 4. Ubah Password Admin
     h += '<form class="card" id="adm-pass-form">';
     h += '<h2 class="card-title">Keamanan Akun Admin</h2>';
     h += '<div class="form-grid">';
@@ -1201,22 +1567,22 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     }
 
     document.getElementById('adm-add-ref').addEventListener('click', function () {
-      openCustomRefModal(null, reloadAll);
+      openCustomRefModal({ id: '', tipe: 'Rasa', nama: '', harga: 0, status: 'Aktif' }, reloadAll, true);
     });
     var eRef = content.querySelectorAll('[data-edit-ref]');
     for (var er = 0; er < eRef.length; er++) {
       eRef[er].addEventListener('click', function (ev) {
-        openCustomRefModal(refs[parseInt(ev.currentTarget.getAttribute('data-edit-ref'), 10)], reloadAll);
+        openCustomRefModal(refs[parseInt(ev.currentTarget.getAttribute('data-edit-ref'), 10)], reloadAll, true);
       });
     }
     var dRef = content.querySelectorAll('[data-del-ref]');
     for (var dr = 0; dr < dRef.length; dr++) {
       dRef[dr].addEventListener('click', async function (ev) {
         var rid = ev.currentTarget.getAttribute('data-del-ref');
-        if (!confirm('Hapus pilihan harga custom ini?')) return;
+        if (!confirm('Hapus rasa custom ini?')) return;
         try {
           await apiRequest('adminDeleteCustomRef', { id: rid });
-          showToast('Referensi harga custom dihapus.', 'success');
+          showToast('Pilihan rasa dihapus.', 'success');
           reloadAll();
         } catch (err) {
           showToast(err.message, 'error');
@@ -1288,7 +1654,7 @@ function openCustomRefModal(item, onSaved, lockTipe) {
     ? (r.id ? 'Edit Ukuran Produk Biasa' : 'Tambah Ukuran Produk Biasa')
     : (r.tipe === 'Ukuran'
       ? (r.id ? 'Edit Ukuran Custom Cake' : 'Tambah Ukuran Custom Cake')
-      : (r.id ? 'Edit Pilihan Custom' : 'Tambah Pilihan Custom'));
+      : (r.id ? 'Edit Rasa Custom Cake' : 'Tambah Rasa Custom Cake'));
 
   var h = '<div class="modal-backdrop"><div class="dialog-modal">';
   h += '<div class="receipt-modal-head"><span class="receipt-modal-title">' + esc(titleLabel) + '</span><button type="button" class="modal-close-btn" id="btn-close-rm">' + icon('close', 20) + '</button></div>';
@@ -1317,7 +1683,7 @@ function openCustomRefModal(item, onSaved, lockTipe) {
         harga: Number(document.getElementById('rm-harga').value) || 0,
         status: document.getElementById('rm-status').value
       });
-      showToast('Daftar ukuran & harga berhasil disimpan!', 'success');
+      showToast('Data berhasil disimpan!', 'success');
       closeFn();
       onSaved();
     } catch (err) {
