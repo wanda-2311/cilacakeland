@@ -1,4 +1,4 @@
-/* Storefront Views: Home Page (SweetBloom Editorial), Katalog Menu (Backend Pagination), Lacak Pesanan */
+/* Storefront Views: Home Page (SweetBloom Editorial), Katalog Menu, Ulasan Pelanggan, Lacak Pesanan */
 
 import { icon } from './icons.js';
 import {
@@ -35,10 +35,10 @@ export function renderHomePage(container, navigate) {
   html += '<div>';
   html += '<div class="eyebrow">FRESHLY BAKED, ALWAYS WITH LOVE</div>';
   html += '<h1 class="hero-title">Sweet Moments,<br>Baked <span class="accent-word">Perfectly</span></h1>';
-  html += '<p class="hero-desc">Dari dapur rumahan kami ke momen spesial Anda — kue lembut homemade, cupcake, hingga custom cake sesuai impian, dibuat fresh setiap hari dengan bahan pilihan.</p>';
+  html += '<p class="hero-desc">Dari dapur rumahan kami ke momen spesial Anda — kue lembut homemade, cupcake, hingga bento cake yang <strong>semua produknya bisa di-custom</strong> (ukuran, rasa, tulisan, foto referensi &amp; tambahan lilin/cokelat) langsung saat Checkout.</p>';
   html += '<div class="hero-cta-group">';
   html += '<button type="button" class="btn btn-cocoa" id="home-btn-menu">Jelajahi Menu ' + icon('arrowRight', 16) + '</button>';
-  html += '<button type="button" class="btn btn-outline" id="home-btn-custom">' + icon('sparkles', 16) + ' Request Custom Cake</button>';
+  html += '<button type="button" class="btn btn-outline" id="home-btn-reviews">' + icon('star', 16) + ' Ulasan Pelanggan</button>';
   html += '</div>';
   html += '</div>';
 
@@ -67,12 +67,12 @@ export function renderHomePage(container, navigate) {
   html += '<div>';
   html += '<div class="eyebrow">TENTANG ' + esc(store.namaToko.toUpperCase()) + '</div>';
   html += '<h2 class="section-heading">Lebih dari Sekadar<br>Toko Kue Rumahan</h2>';
-  html += '<p class="section-text">Kami percaya setiap perayaan layak ditemani kue yang hangat, lembut, dan manisnya pas. Di ' + esc(store.namaToko) + ', setiap kue dibuat dengan penuh ketelitian—mulai dari kue siap pesan harian hingga custom cake personal sesuai tema acara Anda.</p>';
+  html += '<p class="section-text">Kami percaya setiap perayaan layak ditemani kue yang hangat, lembut, dan manisnya pas. Di ' + esc(store.namaToko) + ', setiap kue di katalog kami dibuat dengan penuh ketelitian dan dapat langsung disesuaikan ukuran, rasa, tulisan, hingga aksesoris tambahannya sesuai tema acara Anda.</p>';
   html += '<div class="about-stats">';
   html += '<div class="about-stat-box"><div class="about-stat-val">Pick Up / Delivery</div><div class="about-stat-lbl">Ongkir transparan per zona</div></div>';
   html += '<div class="about-stat-box"><div class="about-stat-val">COD &amp; QRIS</div><div class="about-stat-lbl">Struk digital instan &amp; PDF</div></div>';
   html += '</div>';
-  html += '<button type="button" class="btn btn-cocoa" id="home-btn-about-custom">Pesan Custom Cake ' + icon('arrowRight', 16) + '</button>';
+  html += '<button type="button" class="btn btn-cocoa" id="home-btn-about-menu">Pilih Kue &amp; Custom ' + icon('arrowRight', 16) + '</button>';
   html += '</div>';
 
   html += '<div class="about-visual">';
@@ -97,12 +97,22 @@ export function renderHomePage(container, navigate) {
   html += '</section>';
 
   // TESTIMONIALS SECTION (What Our Customers Say — 100% Dinamis dari Google Sheets)
+  var revSum = state.reviewSummary || { avgRating: 5, total: 0 };
   html += '<section class="section">';
   html += '<div class="container testimonial-grid">';
   html += '<div>';
-  html += '<div class="eyebrow">KATA PELANGGAN</div>';
+  html += '<div class="eyebrow">ULASAN &amp; RATING PELANGGAN</div>';
   html += '<h2 class="section-heading">Apa Kata<br>Pelanggan Kami</h2>';
-  html += '<p class="section-text">Cerita nyata dari pelanggan yang telah merayakan momen manis bersama ' + esc(store.namaToko) + '.</p>';
+  html += '<p class="section-text">Cerita nyata lengkap dengan foto dari pelanggan yang telah merayakan momen manis bersama ' + esc(store.namaToko) + '.</p>';
+  if (revSum.total > 0) {
+    html += '<div style="display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--pink-100);color:var(--cocoa-900);font-weight:800;font-size:13.5px;margin-bottom:16px;">';
+    html += '<span style="color:#EAB308;display:inline-flex;">' + icon('star', 16) + '</span> ' + esc(String(revSum.avgRating)) + ' / 5.0 &bull; ' + revSum.total + ' Ulasan';
+    html += '</div>';
+  }
+  html += '<div style="display:flex;gap:10px;flex-wrap:wrap;">';
+  html += '<button type="button" class="btn btn-pink btn-sm" id="home-btn-write-review">' + icon('star', 15) + ' Tulis Ulasan</button>';
+  html += '<button type="button" class="btn btn-outline btn-sm" id="home-btn-all-reviews">Lihat Semua Ulasan ' + icon('arrowRight', 14) + '</button>';
+  html += '</div>';
   html += '</div>';
   html += '<div id="home-testimonial-slot"></div>';
   html += '</div>';
@@ -114,10 +124,10 @@ export function renderHomePage(container, navigate) {
   html += '<div class="cta-banner">';
   html += '<div>';
   html += '<h2 class="cta-banner-title">Stay Sweet with<br>' + esc(store.namaToko) + '</h2>';
-  html += '<p class="cta-banner-sub">Sudah memesan kue atau request custom cake? Masukkan Nomor Pesanan atau Nomor WA untuk cek status &amp; unduh struk kapan saja.</p>';
+  html += '<p class="cta-banner-sub">Sudah memesan kue di ' + esc(store.namaToko) + '? Masukkan Nomor Pesanan atau Nomor WA untuk cek status &amp; unduh struk kapan saja.</p>';
   html += '</div>';
   html += '<form class="cta-track-form" id="home-track-form">';
-  html += '<input type="text" id="home-track-input" placeholder="Masukkan No. Order (ORD-/CST-) atau No. WA..." required>';
+  html += '<input type="text" id="home-track-input" placeholder="Masukkan No. Order (ORD-) atau No. WA..." required>';
   html += '<button type="submit" class="btn btn-white btn-sm">Lacak Pesanan ' + icon('arrowRight', 15) + '</button>';
   html += '</form>';
   html += '</div>';
@@ -132,9 +142,11 @@ export function renderHomePage(container, navigate) {
 
   // Bind Home Events
   document.getElementById('home-btn-menu').addEventListener('click', function () { navigate('menu'); });
-  document.getElementById('home-btn-custom').addEventListener('click', function () { navigate('custom'); });
-  document.getElementById('home-btn-about-custom').addEventListener('click', function () { navigate('custom'); });
+  document.getElementById('home-btn-reviews').addEventListener('click', function () { navigate('reviews'); });
+  document.getElementById('home-btn-about-menu').addEventListener('click', function () { navigate('menu'); });
   document.getElementById('home-btn-full-menu').addEventListener('click', function () { navigate('menu'); });
+  document.getElementById('home-btn-write-review').addEventListener('click', function () { navigate('reviews'); });
+  document.getElementById('home-btn-all-reviews').addEventListener('click', function () { navigate('reviews'); });
   document.getElementById('home-track-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var q = document.getElementById('home-track-input').value.trim();
@@ -198,11 +210,14 @@ function renderTestimonialSlot() {
   var html = '<div class="testimonial-card">';
   html += '<div class="quote-mark">' + icon('quote', 28) + '</div>';
   html += '<p class="testimonial-text">&ldquo;' + esc(t.ulasan) + '&rdquo;</p>';
+  if (t.fotoUrl) {
+    html += '<div style="margin:12px 0 14px;"><a href="' + esc(t.fotoUrl) + '" target="_blank" rel="noopener"><img src="' + esc(t.fotoUrl) + '" alt="Foto Ulasan ' + esc(t.nama) + '" class="review-photo" style="max-height:175px;"></a></div>';
+  }
   html += '<div class="star-row">' + stars + '</div>';
   html += '<div class="testimonial-author">';
   html += '<div class="author-info">';
   html += '<div class="author-avatar">' + esc(getInitials(t.nama)) + '</div>';
-  html += '<div><div class="author-name">' + esc(t.nama) + '</div><div class="author-label">' + esc(t.label) + '</div></div>';
+  html += '<div><div class="author-name">' + esc(t.nama) + '</div><div class="author-label">' + esc(t.label) + (t.tanggal ? (' &bull; ' + esc(formatDateIndo(t.tanggal))) : '') + '</div></div>';
   html += '</div>';
   if (list.length > 1) {
     html += '<div class="testi-nav">';
@@ -241,10 +256,10 @@ var menuQuery = {
 export function renderMenuPage(container, navigate) {
   var html = '';
   html += '<div class="page-hero-bar"><div class="container" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">';
-  html += '<div><h1 class="page-title">Katalog Menu Kue</h1><p class="page-sub">Pilih kue homemade favorit Anda — tersedia Ready Stock maupun Pre-Order.</p></div>';
+  html += '<div><h1 class="page-title">Katalog Menu Kue</h1><p class="page-sub">Pilih kue favorit Anda — setiap produk bisa di-custom (ukuran, rasa, tulisan, foto referensi &amp; tambahan lilin/cokelat) langsung di halaman Checkout.</p></div>';
   html += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
   html += '<button type="button" class="btn btn-outline btn-sm" id="btn-menu-refresh">' + icon('refresh', 15) + ' Refresh Data</button>';
-  html += '<button type="button" class="btn btn-pink btn-sm" id="btn-menu-to-custom">' + icon('sparkles', 15) + ' Request Custom Cake</button>';
+  html += '<button type="button" class="btn btn-pink btn-sm" id="btn-menu-to-reviews">' + icon('star', 15) + ' Ulasan Pelanggan</button>';
   html += '</div>';
   html += '</div></div>';
 
@@ -267,7 +282,7 @@ export function renderMenuPage(container, navigate) {
 
   container.innerHTML = html;
 
-  document.getElementById('btn-menu-to-custom').addEventListener('click', function () { navigate('custom'); });
+  document.getElementById('btn-menu-to-reviews').addEventListener('click', function () { navigate('reviews'); });
   document.getElementById('btn-menu-refresh').addEventListener('click', function () {
     invalidateCache('products:');
     loadMenuProducts(navigate, true);
@@ -329,7 +344,7 @@ async function loadMenuProducts(navigate, forceRefresh) {
 
     var items = data.items || [];
     if (items.length === 0) {
-      resultsSlot.innerHTML = '<div class="empty-state">' + icon('search', 34) + '<h3>Kue Tidak Ditemukan</h3><p>Coba kata kunci atau kategori lain, atau buat pesanan khusus di halaman Custom Cake.</p></div>';
+      resultsSlot.innerHTML = '<div class="empty-state">' + icon('search', 34) + '<h3>Kue Tidak Ditemukan</h3><p>Coba kata kunci atau kategori lain untuk melihat pilihan kue kami.</p></div>';
       if (pagSlot) pagSlot.innerHTML = '';
       return;
     }
@@ -576,7 +591,15 @@ async function runOrderTrack(query) {
       html += '<div style="border-top:1px dashed var(--pink-200);padding-top:10px;margin-bottom:12px;font-size:13.5px;">';
       for (var j = 0; j < o.items.length; j++) {
         var it = o.items[j];
-        html += '<div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>' + esc(it.qty) + 'x ' + esc(it.nama) + '</span><strong>' + esc(formatRupiah(it.qty * it.harga)) + '</strong></div>';
+        html += '<div style="margin-bottom:6px;">';
+        html += '<div style="display:flex;justify-content:space-between;gap:8px;"><span>' + esc(it.qty) + 'x ' + esc(it.nama) + '</span><strong>' + esc(formatRupiah(it.qty * it.harga)) + '</strong></div>';
+        if (it.subdetail) {
+          html += '<div style="font-size:12px;color:var(--cocoa-500);margin-top:2px;">' + esc(it.subdetail) + '</div>';
+        }
+        if (it.fotoReferensiUrl) {
+          html += '<div style="margin-top:3px;"><a href="' + esc(it.fotoReferensiUrl) + '" target="_blank" rel="noopener" style="font-size:12px;color:var(--pink-600);font-weight:700;">Lihat Foto Referensi Custom</a></div>';
+        }
+        html += '</div>';
       }
       if (o.ongkir > 0) {
         html += '<div style="display:flex;justify-content:space-between;color:var(--cocoa-600);"><span>Ongkir</span><span>' + esc(formatRupiah(o.ongkir)) + '</span></div>';
@@ -728,4 +751,301 @@ function openCustomQrisUploadDialog(customOrder, reloadQuery) {
       btn.textContent = 'Kirim Bukti Pembayaran';
     }
   });
+}
+
+/* ============================================================================
+ * 4. HALAMAN ULASAN & RATING PELANGGAN (Bintang 1-5, Deskripsi, Foto Drive)
+ * ============================================================================ */
+var reviewQuery = {
+  rating: 0,
+  page: 1,
+  limit: 6
+};
+
+export function renderReviewsPage(container) {
+  var store = getStoreInfo();
+  var selectedRating = 5;
+  var reviewFotoBase64 = '';
+  var ratingLabels = {
+    1: '1 / 5 — Kurang Memuaskan',
+    2: '2 / 5 — Cukup',
+    3: '3 / 5 — Baik',
+    4: '4 / 5 — Sangat Enak',
+    5: '5 / 5 — Sempurna & Memuaskan!'
+  };
+
+  var html = '';
+  html += '<div class="page-hero-bar"><div class="container" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">';
+  html += '<div><h1 class="page-title">Ulasan &amp; Rating Pelanggan</h1><p class="page-sub">Bagikan pengalaman manis Anda bersama ' + esc(store.namaToko) + ' lengkap dengan bintang, deskripsi, dan foto kue.</p></div>';
+  html += '<button type="button" class="btn btn-outline btn-sm" id="btn-rev-refresh">' + icon('refresh', 15) + ' Segarkan Ulasan</button>';
+  html += '</div></div>';
+
+  html += '<div class="container" style="max-width:1060px;">';
+
+  // Form Tulis Ulasan
+  html += '<form class="card" id="review-submit-form" style="margin-bottom:26px;">';
+  html += '<h2 class="card-title">' + icon('star', 18) + ' Tulis Ulasan Anda</h2>';
+  html += '<div class="form-group">';
+  html += '<label class="form-label">Beri Penilaian Bintang *</label>';
+  html += '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;">';
+  html += '<div class="star-picker" id="rev-star-picker" role="radiogroup" aria-label="Pilih Rating Bintang">';
+  for (var s = 1; s <= 5; s++) {
+    html += '<button type="button" class="star-pick-btn active" data-star="' + s + '" aria-label="' + s + ' Bintang">' + icon('star', 24) + '</button>';
+  }
+  html += '</div>';
+  html += '<span id="rev-star-label" style="font-size:13.5px;font-weight:700;color:var(--cocoa-700);">' + esc(ratingLabels[5]) + '</span>';
+  html += '</div></div>';
+
+  html += '<div class="form-grid">';
+  html += '<div class="form-group"><label class="form-label" for="rev-nama">Nama Anda *</label><input type="text" id="rev-nama" class="form-input" placeholder="Contoh: Rina Wijaya" required></div>';
+  html += '<div class="form-group"><label class="form-label" for="rev-produk">Kue yang Dibeli (Opsional)</label><input type="text" id="rev-produk" class="form-input" placeholder="Contoh: Strawberry Velvet Cake / Bento Cake"></div>';
+  html += '<div class="form-group full"><label class="form-label" for="rev-ulasan">Deskripsi Ulasan *</label><textarea id="rev-ulasan" class="form-textarea" placeholder="Ceritakan rasa kue, kelembutan sponge, tampilan custom, dan pelayanan kami..." required></textarea></div>';
+  html += '<div class="form-group full">';
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><span class="form-label" style="margin:0;">Upload Foto Kue / Ulasan (Opsional)</span><button type="button" class="mini-btn hidden" id="rev-clear-photo">Hapus Foto</button></div>';
+  html += '<label class="upload-drop" style="position:relative;">' + icon('upload', 20) + '<span style="font-size:13px;font-weight:700;color:var(--cocoa-900);">Klik untuk Pilih Foto Kue</span><span class="form-hint" id="rev-photo-status">Foto otomatis dikompres &amp; disimpan ke Google Drive</span><input type="file" id="rev-file" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>';
+  html += '<img id="rev-preview" class="upload-preview hidden" alt="Preview Foto Ulasan">';
+  html += '</div>';
+  html += '</div>';
+
+  html += '<button type="submit" class="btn btn-cocoa" id="btn-submit-review">' + icon('check', 16) + ' Kirim Ulasan Sekarang</button>';
+  html += '</form>';
+
+  // Ringkasan Rating & Filter Bintang
+  html += '<div class="toolbar" style="margin-bottom:18px;">';
+  html += '<div id="rev-summary-badge" style="font-size:14.5px;font-weight:800;color:var(--cocoa-900);">Memuat ringkasan rating...</div>';
+  html += '<div class="pill-filters" id="rev-filter-pills">';
+  html += '<button type="button" class="filter-pill' + (reviewQuery.rating === 0 ? ' active' : '') + '" data-rf="0">Semua</button>';
+  for (var rf = 5; rf >= 1; rf--) {
+    html += '<button type="button" class="filter-pill' + (reviewQuery.rating === rf ? ' active' : '') + '" data-rf="' + rf + '">' + rf + ' Bintang</button>';
+  }
+  html += '</div></div>';
+
+  html += '<div id="rev-list-slot"></div>';
+  html += '<div id="rev-pagination-slot"></div>';
+  html += '</div>';
+
+  container.innerHTML = html;
+
+  // Bind Star Picker
+  var starBtns = container.querySelectorAll('#rev-star-picker .star-pick-btn');
+  function paintStars(val) {
+    selectedRating = val;
+    for (var i = 0; i < starBtns.length; i++) {
+      var stVal = parseInt(starBtns[i].getAttribute('data-star'), 10);
+      starBtns[i].classList.toggle('active', stVal <= val);
+    }
+    var lbl = document.getElementById('rev-star-label');
+    if (lbl) lbl.textContent = ratingLabels[val] || (val + ' / 5');
+  }
+  for (var sb = 0; sb < starBtns.length; sb++) {
+    starBtns[sb].addEventListener('click', function (ev) {
+      paintStars(parseInt(ev.currentTarget.getAttribute('data-star'), 10));
+    });
+  }
+
+  // Bind Photo Upload
+  var clearBtn = document.getElementById('rev-clear-photo');
+  var prevImg = document.getElementById('rev-preview');
+  var statusEl = document.getElementById('rev-photo-status');
+
+  document.getElementById('rev-file').addEventListener('change', async function (ev) {
+    var f = ev.target.files[0];
+    if (!f) return;
+    if (statusEl) statusEl.textContent = 'Mengompres foto ulasan...';
+    try {
+      reviewFotoBase64 = await compressImageFile(f, 1000, 0.8);
+      prevImg.src = reviewFotoBase64;
+      prevImg.classList.remove('hidden');
+      clearBtn.classList.remove('hidden');
+      if (statusEl) statusEl.textContent = 'Foto siap dikirim (' + f.name + ')';
+    } catch (err) {
+      reviewFotoBase64 = '';
+      if (statusEl) statusEl.textContent = 'Gagal membaca foto: ' + err.message;
+      showToast(err.message, 'error');
+    } finally {
+      ev.target.value = '';
+    }
+  });
+
+  clearBtn.addEventListener('click', function () {
+    reviewFotoBase64 = '';
+    prevImg.src = '';
+    prevImg.classList.add('hidden');
+    clearBtn.classList.add('hidden');
+    if (statusEl) statusEl.textContent = 'Foto otomatis dikompres & disimpan ke Google Drive';
+  });
+
+  // Bind Submit Review
+  document.getElementById('review-submit-form').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    if (!isApiConfigured()) {
+      showToast('Backend belum terhubung.', 'error');
+      return;
+    }
+    var nama = document.getElementById('rev-nama').value.trim();
+    var produk = document.getElementById('rev-produk').value.trim();
+    var ulasan = document.getElementById('rev-ulasan').value.trim();
+    if (!nama || ulasan.length < 4) {
+      showToast('Nama dan deskripsi ulasan (min. 4 karakter) wajib diisi.', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('btn-submit-review');
+    btn.disabled = true;
+    btn.textContent = reviewFotoBase64 ? 'Mengunggah foto & mengirim ulasan...' : 'Mengirim ulasan...';
+
+    try {
+      var saved = await apiRequest('submitReview', {
+        namaPelanggan: nama,
+        namaProduk: produk || 'Pembeli Cila Cakeland',
+        rating: selectedRating,
+        isiUlasan: ulasan,
+        fotoBase64: reviewFotoBase64
+      });
+      showToast('Terima kasih! Ulasan Anda berhasil diterbitkan.', 'success');
+      document.getElementById('rev-nama').value = '';
+      document.getElementById('rev-produk').value = '';
+      document.getElementById('rev-ulasan').value = '';
+      reviewFotoBase64 = '';
+      prevImg.src = '';
+      prevImg.classList.add('hidden');
+      clearBtn.classList.add('hidden');
+      if (statusEl) statusEl.textContent = 'Foto otomatis dikompres & disimpan ke Google Drive';
+      paintStars(5);
+
+      if (saved && Array.isArray(state.testimonials)) {
+        state.testimonials.unshift(saved);
+      }
+      invalidateCache('reviews:');
+      invalidateCache('init');
+      reviewQuery.rating = 0;
+      reviewQuery.page = 1;
+      syncReviewFilterPills(container);
+      loadReviewsList(true);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = icon('check', 16) + ' Kirim Ulasan Sekarang';
+    }
+  });
+
+  // Bind Filter Pills & Refresh
+  var pillBtns = container.querySelectorAll('#rev-filter-pills .filter-pill');
+  for (var p = 0; p < pillBtns.length; p++) {
+    pillBtns[p].addEventListener('click', function (ev) {
+      reviewQuery.rating = parseInt(ev.currentTarget.getAttribute('data-rf'), 10) || 0;
+      reviewQuery.page = 1;
+      syncReviewFilterPills(container);
+      loadReviewsList(false);
+    });
+  }
+
+  document.getElementById('btn-rev-refresh').addEventListener('click', function () {
+    invalidateCache('reviews:');
+    loadReviewsList(true);
+    showToast('Menyegarkan daftar ulasan...', '');
+  });
+
+  loadReviewsList(false);
+}
+
+function syncReviewFilterPills(scopeEl) {
+  var pills = scopeEl.querySelectorAll('#rev-filter-pills .filter-pill');
+  for (var i = 0; i < pills.length; i++) {
+    var val = parseInt(pills[i].getAttribute('data-rf'), 10) || 0;
+    pills[i].classList.toggle('active', val === reviewQuery.rating);
+  }
+}
+
+async function loadReviewsList(forceRefresh) {
+  var slot = document.getElementById('rev-list-slot');
+  var pagSlot = document.getElementById('rev-pagination-slot');
+  var sumEl = document.getElementById('rev-summary-badge');
+  if (!slot) return;
+
+  if (!isApiConfigured()) {
+    slot.innerHTML = '<div class="empty-state">' + icon('star', 34) + '<h3>Backend Belum Terhubung</h3><p>Isi URL Web App Google Apps Script di <code>public/config.js</code> untuk memuat ulasan pelanggan.</p></div>';
+    return;
+  }
+
+  slot.innerHTML = '<div class="skeleton-grid"><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
+
+  try {
+    var cacheKey = 'reviews:' + JSON.stringify(reviewQuery);
+    var data = await apiCached(cacheKey, 'getReviews', reviewQuery, forceRefresh);
+    var items = data.items || [];
+
+    state.reviewSummary = {
+      avgRating: data.avgRating || 5,
+      total: data.totalAll || 0
+    };
+
+    if (sumEl) {
+      sumEl.innerHTML = '<span style="color:#EAB308;display:inline-flex;vertical-align:middle;">' + icon('star', 18) + '</span> ' +
+        esc(String(data.avgRating || 5)) + ' / 5.0 <span style="font-weight:500;color:var(--cocoa-500);">(' + (data.totalAll || 0) + ' ulasan pelanggan)</span>';
+    }
+
+    if (items.length === 0) {
+      slot.innerHTML = '<div class="empty-state">' + icon('star', 34) + '<h3>Belum Ada Ulasan</h3><p>' + (reviewQuery.rating > 0 ? ('Belum ada ulasan dengan rating ' + reviewQuery.rating + ' bintang.') : 'Jadilah yang pertama menulis ulasan manis untuk Cila Cakeland!') + '</p></div>';
+      if (pagSlot) pagSlot.innerHTML = '';
+      return;
+    }
+
+    var h = '<div class="review-grid">';
+    for (var i = 0; i < items.length; i++) {
+      var rev = items[i];
+      var starsHtml = '';
+      var rCount = Number(rev.rating) || 5;
+      for (var st = 0; st < rCount; st++) {
+        starsHtml += icon('star', 15);
+      }
+      h += '<article class="review-card">';
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">';
+      h += '<div class="star-row" style="margin:0;">' + starsHtml + '</div>';
+      if (rev.tanggal) {
+        h += '<span class="form-hint" style="margin:0;">' + esc(formatDateIndo(rev.tanggal)) + '</span>';
+      }
+      h += '</div>';
+      h += '<p style="font-size:14px;line-height:1.65;color:var(--cocoa-700);margin:0 0 12px;flex:1;">&ldquo;' + esc(rev.ulasan) + '&rdquo;</p>';
+      if (rev.fotoUrl) {
+        h += '<a href="' + esc(rev.fotoUrl) + '" target="_blank" rel="noopener" style="display:block;margin-bottom:12px;"><img src="' + esc(rev.fotoUrl) + '" alt="Foto Ulasan ' + esc(rev.nama) + '" class="review-photo" loading="lazy"></a>';
+      }
+      h += '<div class="author-info" style="padding-top:10px;border-top:1px dashed var(--pink-200);">';
+      h += '<div class="author-avatar" style="width:36px;height:36px;font-size:12.5px;">' + esc(getInitials(rev.nama)) + '</div>';
+      h += '<div><div class="author-name" style="font-size:13.5px;">' + esc(rev.nama) + '</div><div class="author-label" style="font-size:12px;">' + esc(rev.label || 'Pembeli Cila Cakeland') + '</div></div>';
+      h += '</div>';
+      h += '</article>';
+    }
+    h += '</div>';
+    slot.innerHTML = h;
+
+    if (pagSlot) {
+      if (data.totalPages > 1) {
+        var ph = '<div class="pagination">';
+        ph += '<button type="button" class="btn btn-outline btn-sm" id="rev-prev-page"' + (data.page <= 1 ? ' disabled' : '') + '>' + icon('arrowLeft', 15) + ' Sebelumnya</button>';
+        ph += '<span class="page-info">Halaman ' + data.page + ' dari ' + data.totalPages + ' (' + data.total + ' ulasan)</span>';
+        ph += '<button type="button" class="btn btn-outline btn-sm" id="rev-next-page"' + (data.page >= data.totalPages ? ' disabled' : '') + '>Berikutnya ' + icon('arrowRight', 15) + '</button>';
+        ph += '</div>';
+        pagSlot.innerHTML = ph;
+
+        document.getElementById('rev-prev-page').addEventListener('click', function () {
+          if (reviewQuery.page > 1) {
+            reviewQuery.page--;
+            loadReviewsList(false);
+          }
+        });
+        document.getElementById('rev-next-page').addEventListener('click', function () {
+          if (reviewQuery.page < data.totalPages) {
+            reviewQuery.page++;
+            loadReviewsList(false);
+          }
+        });
+      } else {
+        pagSlot.innerHTML = '<div class="pagination"><span class="page-info">Menampilkan ' + data.total + ' ulasan</span></div>';
+      }
+    }
+  } catch (err) {
+    slot.innerHTML = '<div class="empty-state"><h3>Gagal Memuat Ulasan</h3><p>' + esc(err.message) + '</p></div>';
+  }
 }

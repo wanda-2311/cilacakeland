@@ -52,12 +52,11 @@ export function renderAdminPage(container, navigate, onSettingsUpdated) {
 
   html += '<nav class="sidebar-nav" id="adm-sidebar-nav" aria-label="Navigasi Admin">';
   html += buildSidebarBtn('dashboard', 'dashboard', 'Dashboard', '');
-  html += buildSidebarBtn('pesanan', 'bag', 'Pesanan Reguler', 'adm-badge-orders');
-  html += buildSidebarBtn('custom', 'sparkles', 'Custom Cake', 'adm-badge-custom');
+  html += buildSidebarBtn('pesanan', 'bag', 'Pesanan', 'adm-badge-orders');
   html += buildSidebarBtn('produk', 'cake', 'Produk & Stok', '');
-  html += buildSidebarBtn('ukuran', 'ruler', 'Ukuran & Harga', '');
+  html += buildSidebarBtn('ukuran', 'ruler', 'Ukuran & Tambahan', '');
   html += buildSidebarBtn('zona', 'truck', 'Zona Ongkir', '');
-  html += buildSidebarBtn('pengaturan', 'settings', 'Pengaturan', '');
+  html += buildSidebarBtn('pengaturan', 'settings', 'Pengaturan & Ulasan', '');
   html += '</nav>';
 
   // Kartu Sapaan Pink Kiri Bawah
@@ -138,11 +137,7 @@ export function renderAdminPage(container, navigate, onSettingsUpdated) {
     ev.preventDefault();
     var q = document.getElementById('adm-global-search').value.trim();
     if (!q) return;
-    if (q.toUpperCase().indexOf('CST-') === 0) {
-      adminState.customQuery.search = q;
-      adminState.customQuery.page = 1;
-      switchTab('custom', false);
-    } else if (q.toUpperCase().indexOf('PRD-') === 0) {
+    if (q.toUpperCase().indexOf('PRD-') === 0) {
       adminState.prodQuery.search = q;
       adminState.prodQuery.page = 1;
       switchTab('produk', false);
@@ -274,11 +269,6 @@ function updateChromeCounters(d) {
     ordBadge.textContent = String(d.pesananAktif || 0);
     ordBadge.classList.toggle('hidden', !d.pesananAktif);
   }
-  var cstBadge = document.getElementById('adm-badge-custom');
-  if (cstBadge) {
-    cstBadge.textContent = String(d.customBaru || 0);
-    cstBadge.classList.toggle('hidden', !d.customBaru);
-  }
   var bellBadge = document.getElementById('adm-bell-badge');
   if (bellBadge) {
     bellBadge.textContent = String(d.butuhVerifikasiQris || 0);
@@ -286,7 +276,7 @@ function updateChromeCounters(d) {
   }
   var greetSub = document.getElementById('adm-sidebar-greet-sub');
   if (greetSub) {
-    greetSub.textContent = 'Ada ' + (d.pesananAktif || 0) + ' pesanan aktif & ' + (d.customBaru || 0) + ' request custom baru hari ini.';
+    greetSub.textContent = 'Ada ' + (d.pesananAktif || 0) + ' pesanan aktif & ' + (d.butuhVerifikasiQris || 0) + ' bukti QRIS perlu dicek.';
   }
 }
 
@@ -299,14 +289,15 @@ function renderActiveAdminTab(forceRefresh, onSettingsUpdated, switchTab) {
     renderAdminProductsTab(content, forceRefresh);
   } else if (adminState.tab === 'pesanan') {
     renderAdminOrdersTab(content, forceRefresh);
-  } else if (adminState.tab === 'custom') {
-    renderAdminCustomTab(content, forceRefresh);
   } else if (adminState.tab === 'ukuran') {
     renderAdminSizesTab(content, forceRefresh, onSettingsUpdated);
   } else if (adminState.tab === 'zona') {
     renderAdminZonesTab(content, forceRefresh, onSettingsUpdated);
   } else if (adminState.tab === 'pengaturan') {
     renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated);
+  } else {
+    adminState.tab = 'dashboard';
+    renderAdminDashboardOverview(content, forceRefresh, switchTab);
   }
 }
 
@@ -340,9 +331,9 @@ async function renderAdminDashboardOverview(content, forceRefresh, switchTab) {
     // ROW 1: 4 KPI CARDS (Grid 2 col di HP, 4 col di PC)
     h += '<div class="metrics-grid">';
     h += buildKpiCard('Total Pendapatan', formatRupiah(d.totalOmzetLunas), 'Transaksi lunas tercatat', 'cash', 'pink', false);
-    h += buildKpiCard('Total Pesanan', String((d.totalPesananReguler || 0) + (d.totalCustomCake || 0)), (d.pesananAktif || 0) + ' pesanan aktif', 'bag', 'rose', false);
+    h += buildKpiCard('Total Pesanan', String(d.totalPesananReguler || 0), (d.pesananAktif || 0) + ' pesanan aktif', 'bag', 'rose', false);
     h += buildKpiCard('Sedang Diproses', String(d.sedangDiproses !== undefined ? d.sedangDiproses : (d.pesananAktif || 0)), (d.butuhVerifikasiQris || 0) + ' menunggu cek QRIS', 'cake', 'gold', true);
-    h += buildKpiCard('Pelanggan & Custom', String(d.pelangganUnik !== undefined ? d.pelangganUnik : (d.produkAktif || 0)), (d.customBaru || 0) + ' request custom baru', 'users', 'cocoa', false);
+    h += buildKpiCard('Rating & Ulasan', String((d.avgRating || 5) + ' / 5.0'), (d.totalReviews || 0) + ' ulasan aktif', 'star', 'cocoa', false);
     h += '</div>';
 
     // ROW 2: REVENUE CHART + RECENT ORDERS + PRODUCTION SCHEDULE
@@ -450,9 +441,9 @@ async function renderAdminDashboardOverview(content, forceRefresh, switchTab) {
     h += '<div>';
     h += '<div class="highlights-title"><span>Ringkasan Hari Ini</span>' + icon('cake', 20) + '</div>';
     h += '<div class="highlights-list">';
-    h += buildHighlightRow((today.inProgress || 0) + ' pesanan reguler aktif');
-    h += buildHighlightRow((today.customPending || 0) + ' custom cake menunggu harga');
+    h += buildHighlightRow((today.inProgress || 0) + ' pesanan aktif diproses');
     h += buildHighlightRow((today.pendingQris || 0) + ' bukti QRIS perlu dicek');
+    h += buildHighlightRow('Rating toko: ' + (d.avgRating || 5) + ' / 5.0 (' + (d.totalReviews || 0) + ' ulasan)');
     h += buildHighlightRow('Omzet hari ini: ' + formatRupiah(today.todayRevenue || 0));
     h += '</div>';
     h += '</div>';
@@ -557,21 +548,18 @@ function buildRevenueChartSvg(series) {
 function buildChannelDonutHtml(ch) {
   var p = Number(ch.pickup) || 0;
   var d = Number(ch.delivery) || 0;
-  var c = Number(ch.custom) || 0;
-  var total = p + d + c;
+  var total = p + d;
   var r = 40;
   var circ = 2 * Math.PI * r;
 
   var pLen = total > 0 ? (p / total) * circ : 0;
   var dLen = total > 0 ? (d / total) * circ : 0;
-  var cLen = total > 0 ? (c / total) * circ : 0;
 
   var svg = '<svg width="110" height="110" viewBox="0 0 110 110">';
   svg += '<circle cx="55" cy="55" r="' + r + '" fill="none" stroke="#FCE7EE" stroke-width="15"/>';
   if (total > 0) {
     svg += '<circle cx="55" cy="55" r="' + r + '" fill="none" stroke="#E05280" stroke-width="15" stroke-dasharray="' + pLen + ' ' + circ + '" transform="rotate(-90 55 55)"/>';
     svg += '<circle cx="55" cy="55" r="' + r + '" fill="none" stroke="#EAB354" stroke-width="15" stroke-dasharray="' + dLen + ' ' + circ + '" stroke-dashoffset="' + (-pLen) + '" transform="rotate(-90 55 55)"/>';
-    svg += '<circle cx="55" cy="55" r="' + r + '" fill="none" stroke="#4A1C24" stroke-width="15" stroke-dasharray="' + cLen + ' ' + circ + '" stroke-dashoffset="' + (-(pLen + dLen)) + '" transform="rotate(-90 55 55)"/>';
   }
   svg += '<text x="55" y="52" text-anchor="middle" fill="#4A1C24" font-size="16" font-weight="800">' + total + '</text>';
   svg += '<text x="55" y="66" text-anchor="middle" fill="#7A4E52" font-size="9.5" font-weight="600">Total</text>';
@@ -581,7 +569,6 @@ function buildChannelDonutHtml(ch) {
   h += '<div class="donut-legend">';
   h += '<div class="legend-item"><span class="legend-dot" style="background:#E05280;"></span><div><strong>Pick Up</strong><div class="dash-row-sub">' + p + ' pesanan</div></div></div>';
   h += '<div class="legend-item"><span class="legend-dot" style="background:#EAB354;"></span><div><strong>Delivery</strong><div class="dash-row-sub">' + d + ' pesanan</div></div></div>';
-  h += '<div class="legend-item"><span class="legend-dot" style="background:#4A1C24;"></span><div><strong>Custom Cake</strong><div class="dash-row-sub">' + c + ' request</div></div></div>';
   h += '</div></div>';
   return h;
 }
@@ -867,7 +854,7 @@ function openProductModal(product, onSaved) {
  * ============================================================================ */
 async function renderAdminOrdersTab(content, forceRefresh) {
   var q = adminState.orderQuery;
-  var html = '<div class="admin-page-head"><div><h1 class="admin-page-title">Pesanan Reguler</h1><p class="admin-page-sub">Verifikasi bukti transfer QRIS, perbarui status pengerjaan, dan cetak struk pelanggan.</p></div></div>';
+  var html = '<div class="admin-page-head"><div><h1 class="admin-page-title">Pesanan Masuk</h1><p class="admin-page-sub">Kelola pesanan produk &amp; rincian custom per kue, verifikasi bukti QRIS, dan cetak struk pelanggan.</p></div></div>';
   html += '<div class="toolbar">';
   html += '<div class="search-box"><span class="search-ico">' + icon('search', 16) + '</span><input type="search" id="adm-ord-search" value="' + esc(q.search) + '" placeholder="Cari No. Order, Struk, Nama, WA..."></div>';
   html += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
@@ -927,9 +914,20 @@ async function loadAdminOrdersList(forceRefresh) {
 
     for (var i = 0; i < items.length; i++) {
       var o = items[i];
+      var customPreview = '';
+      var hasRefPhoto = false;
+      if (Array.isArray(o.items)) {
+        for (var k = 0; k < o.items.length; k++) {
+          if (o.items[k].fotoReferensiUrl) hasRefPhoto = true;
+        }
+        var firstIt = o.items[0];
+        if (firstIt) {
+          customPreview = firstIt.qty + 'x ' + firstIt.nama + (o.items.length > 1 ? (' +' + (o.items.length - 1) + ' item') : '');
+        }
+      }
       h += '<tr>';
       h += '<td><div class="cell-mono">' + esc(o.orderId) + '</div><span class="cell-mono cell-sub">' + esc(o.noStruk) + '</span><span class="cell-sub">' + esc(formatDateIndo(o.tanggalWaktu)) + '</span></td>';
-      h += '<td><div style="font-weight:700;">' + esc(o.namaPelanggan) + '</div><span class="cell-sub">' + esc(o.noWA) + '</span></td>';
+      h += '<td><div style="font-weight:700;">' + esc(o.namaPelanggan) + '</div><span class="cell-sub">' + esc(o.noWA) + '</span>' + (customPreview ? ('<span class="cell-sub" style="color:var(--cocoa-700);">' + esc(customPreview) + '</span>') : '') + (hasRefPhoto ? '<span class="badge badge-pink" style="margin-top:3px;">Ada Foto Custom</span>' : '') + '</td>';
       h += '<td><div><strong>' + esc(o.metodePengiriman) + '</strong>' + (o.metodePengiriman === 'Delivery' ? (' • ' + esc(o.namaZona)) : '') + '</div><span class="cell-sub">Jadwal: ' + esc(o.jadwalAmbilKirim) + '</span></td>';
       h += '<td><div style="font-weight:800;">' + esc(formatRupiah(o.totalBayar)) + '</div><span class="badge ' + statusBadgeClass(o.statusBayar) + '" style="margin-top:4px;">' + esc(o.metodeBayar) + ': ' + esc(o.statusBayar) + '</span>';
       if (o.buktiBayarUrl) {
@@ -981,8 +979,18 @@ async function loadAdminOrdersList(forceRefresh) {
 function openOrderUpdateModal(order, onSaved) {
   var root = document.getElementById('dialog-modal-root');
   var itemsList = '';
+  var refPhotosHtml = '';
   for (var i = 0; i < order.items.length; i++) {
-    itemsList += '<div>' + order.items[i].qty + 'x ' + esc(order.items[i].nama) + ' (' + esc(formatRupiah(order.items[i].harga)) + ')</div>';
+    var it = order.items[i];
+    itemsList += '<div style="margin-top:4px;"><strong>' + it.qty + 'x ' + esc(it.nama) + '</strong> (' + esc(formatRupiah(it.harga)) + ')';
+    if (it.subdetail) {
+      itemsList += '<div style="font-size:12px;color:var(--cocoa-600);padding-left:10px;">&bull; ' + esc(it.subdetail) + '</div>';
+    }
+    itemsList += '</div>';
+    if (it.fotoReferensiUrl) {
+      refPhotosHtml += '<div style="margin-bottom:10px;"><div class="form-label" style="margin-bottom:4px;">Foto Referensi Custom — ' + esc(it.nama) + '</div>';
+      refPhotosHtml += '<a href="' + esc(it.fotoReferensiUrl) + '" target="_blank" rel="noopener"><img src="' + esc(it.fotoReferensiUrl) + '" class="upload-preview" alt="Foto Referensi Custom"></a></div>';
+    }
   }
 
   var html = '<div class="modal-backdrop" id="ord-mod-bg"><div class="dialog-modal">';
@@ -991,10 +999,14 @@ function openOrderUpdateModal(order, onSaved) {
   html += '<div class="notice-box" style="margin-bottom:14px;">';
   html += '<strong>' + esc(order.namaPelanggan) + '</strong> (' + esc(order.noWA) + ')<br>';
   html += '<strong>Pengiriman:</strong> ' + esc(order.metodePengiriman) + ' — ' + esc(order.alamatPengiriman) + '<br>';
-  html += '<strong>Item:</strong> ' + itemsList;
-  html += '<strong>Total:</strong> ' + esc(formatRupiah(order.totalBayar)) + ' (' + esc(order.metodeBayar) + ')';
-  if (order.catatan) html += '<br><strong>Catatan:</strong> ' + esc(order.catatan);
+  html += '<strong>Item &amp; Rincian Custom:</strong>' + itemsList;
+  html += '<div style="margin-top:6px;"><strong>Total:</strong> ' + esc(formatRupiah(order.totalBayar)) + ' (' + esc(order.metodeBayar) + ')</div>';
+  if (order.catatan) html += '<div><strong>Catatan:</strong> ' + esc(order.catatan) + '</div>';
   html += '</div>';
+
+  if (refPhotosHtml) {
+    html += '<div style="margin-bottom:14px;">' + refPhotosHtml + '</div>';
+  }
 
   if (order.buktiBayarUrl) {
     html += '<div style="margin-bottom:14px;"><label class="form-label">Bukti Transfer QRIS</label><a href="' + esc(order.buktiBayarUrl) + '" target="_blank" rel="noopener"><img src="' + esc(order.buktiBayarUrl) + '" class="upload-preview" alt="Bukti Bayar QRIS"></a></div>';
@@ -1229,18 +1241,21 @@ function openCustomUpdateModal(c, onSaved) {
 }
 
 /* ============================================================================
- * MENU 5: MASTER UKURAN & HARGA (Terpisah: Produk Biasa vs Custom Cake)
+ * MENU 4: MASTER UKURAN, RASA BASE & TAMBAHAN OPSIONAL CHECKOUT
  * ============================================================================ */
 async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
-  content.innerHTML = '<div class="card" style="text-align:center;padding:28px;">Memuat daftar ukuran &amp; harga...</div>';
+  content.innerHTML = '<div class="card" style="text-align:center;padding:28px;">Memuat daftar ukuran, rasa &amp; tambahan opsional...</div>';
   try {
     var master = await apiCached('admin:master', 'adminGetMasterData', {}, forceRefresh);
     var allRefs = master.customRefs || [];
     var regularSizes = [];
-    var customSizes = [];
+    var rasaList = [];
+    var addonList = [];
     var activeRegular = [];
     var activeCustom = [];
     var activeRasa = [];
+    var activeAddons = [];
+
     for (var i = 0; i < allRefs.length; i++) {
       var refItem = allRefs[i];
       var tipeStr = String(refItem.tipe || '').trim();
@@ -1248,25 +1263,33 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
       if (tipeStr === 'UkuranProduk') {
         regularSizes.push(refItem);
         if (isAct) activeRegular.push(refItem);
-      } else if (tipeStr === 'Ukuran') {
-        customSizes.push(refItem);
-        if (isAct) activeCustom.push(refItem);
-      } else if (tipeStr === 'Rasa' && isAct) {
-        activeRasa.push(refItem);
+      } else if (tipeStr === 'Rasa') {
+        rasaList.push(refItem);
+        if (isAct) activeRasa.push(refItem);
+      } else if (tipeStr === 'TambahanOpsional') {
+        addonList.push(refItem);
+        if (isAct) activeAddons.push(refItem);
+      } else if (tipeStr === 'Ukuran' && isAct) {
+        activeCustom.push(refItem);
       }
     }
-    state.customRefs = { Ukuran: activeCustom, Rasa: activeRasa, UkuranProduk: activeRegular };
+    state.customRefs = {
+      Ukuran: activeCustom,
+      Rasa: activeRasa,
+      UkuranProduk: activeRegular,
+      TambahanOpsional: activeAddons
+    };
 
-    function buildSizeCard(title, desc, btnId, btnLabel, list, prefix) {
+    function buildRefCard(title, desc, btnId, btnLabel, colNama, colHarga, list, prefix) {
       var c = '<div class="card" style="margin-bottom:20px;">';
       c += '<div class="toolbar" style="margin-bottom:14px;">';
       c += '<div><h2 class="card-title" style="margin:0;">' + esc(title) + '</h2><p class="form-hint" style="margin-top:2px;">' + desc + '</p></div>';
       c += '<button type="button" class="btn btn-pink btn-sm" id="' + btnId + '">' + icon('plus', 15) + ' ' + esc(btnLabel) + '</button>';
       c += '</div>';
       if (list.length === 0) {
-        c += '<div class="empty-state" style="padding:26px 16px;"><h3>Belum Ada Daftar Ukuran</h3><p>Klik "' + esc(btnLabel) + '" untuk menambahkan pilihan ukuran beserta harganya.</p></div>';
+        c += '<div class="empty-state" style="padding:24px 16px;"><h3>Belum Ada Data</h3><p>Klik "' + esc(btnLabel) + '" untuk menambahkan pilihan ke halaman Checkout.</p></div>';
       } else {
-        c += '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>Nama Ukuran / Diameter</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+        c += '<div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>' + esc(colNama) + '</th><th>' + esc(colHarga) + '</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
         for (var s = 0; s < list.length; s++) {
           var sz = list[s];
           c += '<tr>';
@@ -1285,9 +1308,10 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
       return c;
     }
 
-    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Ukuran &amp; Harga</h1><p class="admin-page-sub">Kelola daftar ukuran secara terpisah untuk Checkout Produk Biasa dan Request Custom Cake.</p></div></div>';
-    h += buildSizeCard('Ukuran & Harga — Produk Biasa (Checkout)', 'Hanya tampil pada dropdown <strong>Checkout Produk Biasa</strong> (terpisah dari Custom Cake).', 'adm-add-reg-size', 'Tambah Ukuran Produk Biasa', regularSizes, 'regsize');
-    h += buildSizeCard('Ukuran & Harga — Custom Cake', 'Hanya tampil pada dropdown <strong>Request Custom Cake</strong> (terpisah dari Produk Biasa).', 'adm-add-cst-size', 'Tambah Ukuran Custom Cake', customSizes, 'cstsize');
+    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Ukuran, Rasa &amp; Tambahan Opsional</h1><p class="admin-page-sub">Kelola pilihan custom per produk dan aksesoris tambahan (lilin custom, cokelat, kartu ucapan, dll.) yang tampil otomatis di Checkout.</p></div></div>';
+    h += buildRefCard('1. Ukuran & Harga Kue (Checkout)', 'Tampil pada pilihan <strong>Ukuran / Diameter Kue</strong> saat pembeli meng-custom produk di Checkout.', 'adm-add-reg-size', 'Tambah Ukuran', 'Nama Ukuran / Diameter', 'Harga', regularSizes, 'regsize');
+    h += buildRefCard('2. Pilihan Rasa Base Cake (Checkout)', 'Tampil pada pilihan <strong>Rasa Base Cake</strong> per item di Checkout (isi harga Rp 0 jika sudah termasuk).', 'adm-add-rasa', 'Tambah Rasa', 'Nama Rasa Base Cake', 'Biaya Tambahan', rasaList, 'rasa');
+    h += buildRefCard('3. Tambahan Opsional Checkout (Lilin, Cokelat, Kartu Ucapan, dll.)', 'Tampil sebagai kotak centang <strong>Tambahan Opsional</strong> di Checkout dan langsung masuk ke perhitungan Total &amp; Struk.', 'adm-add-addon', 'Tambah Opsional', 'Nama Tambahan Opsional', 'Harga', addonList, 'addon');
     content.innerHTML = h;
 
     var reloadSizes = function () {
@@ -1300,8 +1324,11 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
     document.getElementById('adm-add-reg-size').addEventListener('click', function () {
       openCustomRefModal({ id: '', tipe: 'UkuranProduk', nama: '', harga: '', status: 'Aktif' }, reloadSizes, true);
     });
-    document.getElementById('adm-add-cst-size').addEventListener('click', function () {
-      openCustomRefModal({ id: '', tipe: 'Ukuran', nama: '', harga: '', status: 'Aktif' }, reloadSizes, true);
+    document.getElementById('adm-add-rasa').addEventListener('click', function () {
+      openCustomRefModal({ id: '', tipe: 'Rasa', nama: '', harga: 0, status: 'Aktif' }, reloadSizes, true);
+    });
+    document.getElementById('adm-add-addon').addEventListener('click', function () {
+      openCustomRefModal({ id: '', tipe: 'TambahanOpsional', nama: '', harga: '', status: 'Aktif' }, reloadSizes, true);
     });
 
     var eRegBtns = content.querySelectorAll('[data-edit-regsize]');
@@ -1310,20 +1337,26 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
         openCustomRefModal(regularSizes[parseInt(ev.currentTarget.getAttribute('data-edit-regsize'), 10)], reloadSizes, true);
       });
     }
-    var eCstBtns = content.querySelectorAll('[data-edit-cstsize]');
-    for (var ec = 0; ec < eCstBtns.length; ec++) {
-      eCstBtns[ec].addEventListener('click', function (ev) {
-        openCustomRefModal(customSizes[parseInt(ev.currentTarget.getAttribute('data-edit-cstsize'), 10)], reloadSizes, true);
+    var eRasaBtns = content.querySelectorAll('[data-edit-rasa]');
+    for (var rs = 0; rs < eRasaBtns.length; rs++) {
+      eRasaBtns[rs].addEventListener('click', function (ev) {
+        openCustomRefModal(rasaList[parseInt(ev.currentTarget.getAttribute('data-edit-rasa'), 10)], reloadSizes, true);
+      });
+    }
+    var eAddonBtns = content.querySelectorAll('[data-edit-addon]');
+    for (var ad = 0; ad < eAddonBtns.length; ad++) {
+      eAddonBtns[ad].addEventListener('click', function (ev) {
+        openCustomRefModal(addonList[parseInt(ev.currentTarget.getAttribute('data-edit-addon'), 10)], reloadSizes, true);
       });
     }
     var dBtns = content.querySelectorAll('[data-del-size]');
     for (var d = 0; d < dBtns.length; d++) {
       dBtns[d].addEventListener('click', async function (ev) {
         var sid = ev.currentTarget.getAttribute('data-del-size');
-        if (!confirm('Hapus pilihan ukuran ' + sid + '?')) return;
+        if (!confirm('Hapus item pilihan ' + sid + '?')) return;
         try {
           await apiRequest('adminDeleteCustomRef', { id: sid });
-          showToast('Pilihan ukuran dihapus.', 'success');
+          showToast('Pilihan berhasil dihapus.', 'success');
           reloadSizes();
         } catch (err) {
           showToast(err.message, 'error');
@@ -1331,7 +1364,7 @@ async function renderAdminSizesTab(content, forceRefresh, onSettingsUpdated) {
       });
     }
   } catch (err) {
-    content.innerHTML = '<div class="notice-box">Gagal memuat daftar ukuran: ' + esc(err.message) + '</div>';
+    content.innerHTML = '<div class="notice-box">Gagal memuat data ukuran &amp; tambahan: ' + esc(err.message) + '</div>';
   }
 }
 
@@ -1455,7 +1488,7 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     var defaultHeroSrc = (window.CILA_CONFIG && window.CILA_CONFIG.HERO_IMAGE) || '/assets/hero-cake.svg';
     var defaultAboutSrc = (window.CILA_CONFIG && window.CILA_CONFIG.ABOUT_IMAGE) || '/assets/about-cake.svg';
 
-    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Pengaturan &amp; Testimoni</h1><p class="admin-page-sub">Kelola profil toko, foto Home Page, gambar QRIS, testimoni pelanggan, rasa custom cake, dan keamanan akun.</p></div></div>';
+    var h = '<div class="admin-page-head"><div><h1 class="admin-page-title">Pengaturan &amp; Ulasan</h1><p class="admin-page-sub">Kelola profil toko, foto Home Page, gambar QRIS, moderasi ulasan pelanggan, dan keamanan akun.</p></div></div>';
     h += '<div style="display:flex;flex-direction:column;gap:20px;">';
 
     h += '<form class="card" id="adm-settings-form">';
@@ -1491,27 +1524,19 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     h += '</form>';
 
     h += '<div class="card">';
-    h += '<div class="toolbar" style="margin-bottom:14px;"><h2 class="card-title" style="margin:0;">Testimoni Pelanggan (Home Page)</h2>';
-    h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-testi">' + icon('plus', 15) + ' Tambah Testimoni</button></div>';
-    h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Pelanggan</th><th>Rating</th><th>Ulasan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+    h += '<div class="toolbar" style="margin-bottom:14px;"><h2 class="card-title" style="margin:0;">Moderasi Ulasan &amp; Testimoni Pelanggan</h2>';
+    h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-testi">' + icon('plus', 15) + ' Tambah Ulasan</button></div>';
+    h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Foto</th><th>Pelanggan</th><th>Rating</th><th>Ulasan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
     for (var t = 0; t < testies.length; t++) {
       var ti = testies[t];
-      h += '<tr><td><strong>' + esc(ti.nama) + '</strong><span class="cell-sub">' + esc(ti.label) + '</span></td><td>' + ti.rating + ' / 5</td><td>' + esc(ti.ulasan) + '</td>';
+      var photoCell = ti.fotoUrl
+        ? ('<a href="' + esc(ti.fotoUrl) + '" target="_blank" rel="noopener"><img src="' + esc(ti.fotoUrl) + '" alt="Foto Review" class="thumb-sm"></a>')
+        : '<span class="cell-sub">-</span>';
+      h += '<tr><td>' + photoCell + '</td>';
+      h += '<td><strong>' + esc(ti.nama) + '</strong><span class="cell-sub">' + esc(ti.label) + '</span>' + (ti.tanggal ? ('<span class="cell-sub">' + esc(formatDateIndo(ti.tanggal)) + '</span>') : '') + '</td>';
+      h += '<td style="white-space:nowrap;font-weight:700;">' + ti.rating + ' / 5</td><td>' + esc(ti.ulasan) + '</td>';
       h += '<td><span class="badge ' + statusBadgeClass(ti.status) + '">' + esc(ti.status) + '</span></td>';
       h += '<td><div class="action-btns"><button type="button" class="mini-btn" data-edit-testi="' + t + '">Edit</button><button type="button" class="mini-btn danger" data-del-testi="' + esc(ti.id) + '">Hapus</button></div></td></tr>';
-    }
-    h += '</tbody></table></div></div>';
-
-    h += '<div class="card">';
-    h += '<div class="toolbar" style="margin-bottom:14px;"><h2 class="card-title" style="margin:0;">Daftar Rasa Base Cake (Custom Cake)</h2>';
-    h += '<button type="button" class="btn btn-pink btn-sm" id="adm-add-ref">' + icon('plus', 15) + ' Tambah Rasa</button></div>';
-    h += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tipe</th><th>Nama Rasa</th><th>Biaya Tambahan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
-    for (var r = 0; r < refs.length; r++) {
-      var rf = refs[r];
-      if (rf.tipe !== 'Rasa') continue;
-      h += '<tr><td><span class="badge badge-pink">' + esc(rf.tipe) + '</span></td><td style="font-weight:700;">' + esc(rf.nama) + '</td><td>' + esc(formatRupiah(rf.harga)) + '</td>';
-      h += '<td><span class="badge ' + statusBadgeClass(rf.status) + '">' + esc(rf.status) + '</span></td>';
-      h += '<td><div class="action-btns"><button type="button" class="mini-btn" data-edit-ref="' + r + '">Edit</button><button type="button" class="mini-btn danger" data-del-ref="' + esc(rf.id) + '">Hapus</button></div></td></tr>';
     }
     h += '</tbody></table></div></div>';
 
@@ -1693,34 +1718,11 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
     for (var dt = 0; dt < dTesti.length; dt++) {
       dTesti[dt].addEventListener('click', async function (ev) {
         var tid = ev.currentTarget.getAttribute('data-del-testi');
-        if (!confirm('Hapus testimoni ini?')) return;
+        if (!confirm('Hapus ulasan ini?')) return;
         try {
           await apiRequest('adminDeleteTestimonial', { id: tid });
-          showToast('Testimoni dihapus.', 'success');
-          reloadAll();
-        } catch (err) {
-          showToast(err.message, 'error');
-        }
-      });
-    }
-
-    document.getElementById('adm-add-ref').addEventListener('click', function () {
-      openCustomRefModal({ id: '', tipe: 'Rasa', nama: '', harga: 0, status: 'Aktif' }, reloadAll, true);
-    });
-    var eRef = content.querySelectorAll('[data-edit-ref]');
-    for (var er = 0; er < eRef.length; er++) {
-      eRef[er].addEventListener('click', function (ev) {
-        openCustomRefModal(refs[parseInt(ev.currentTarget.getAttribute('data-edit-ref'), 10)], reloadAll, true);
-      });
-    }
-    var dRef = content.querySelectorAll('[data-del-ref]');
-    for (var dr = 0; dr < dRef.length; dr++) {
-      dRef[dr].addEventListener('click', async function (ev) {
-        var rid = ev.currentTarget.getAttribute('data-del-ref');
-        if (!confirm('Hapus rasa custom ini?')) return;
-        try {
-          await apiRequest('adminDeleteCustomRef', { id: rid });
-          showToast('Pilihan rasa dihapus.', 'success');
+          invalidateCache('reviews:');
+          showToast('Ulasan dihapus.', 'success');
           reloadAll();
         } catch (err) {
           showToast(err.message, 'error');
@@ -1750,13 +1752,16 @@ async function renderAdminSettingsTab(content, forceRefresh, onSettingsUpdated) 
 
 function openTestiModal(item, onSaved) {
   var root = document.getElementById('dialog-modal-root');
-  var t = item || { id: '', nama: '', label: 'Pelanggan Setia', rating: 5, ulasan: '', status: 'Aktif' };
+  var t = item || { id: '', nama: '', label: 'Pelanggan Setia', rating: 5, ulasan: '', status: 'Aktif', fotoUrl: '' };
   var h = '<div class="modal-backdrop"><div class="dialog-modal">';
-  h += '<div class="receipt-modal-head"><span class="receipt-modal-title">' + (t.id ? 'Edit Testimoni' : 'Tambah Testimoni') + '</span><button type="button" class="modal-close-btn" id="btn-close-tm">' + icon('close', 20) + '</button></div>';
+  h += '<div class="receipt-modal-head"><span class="receipt-modal-title">' + (t.id ? 'Edit &amp; Moderasi Ulasan' : 'Tambah Ulasan') + '</span><button type="button" class="modal-close-btn" id="btn-close-tm">' + icon('close', 20) + '</button></div>';
   h += '<form id="tm-form"><div class="dialog-body">';
+  if (t.fotoUrl) {
+    h += '<div style="margin-bottom:14px;"><label class="form-label">Foto Ulasan Pelanggan</label><a href="' + esc(t.fotoUrl) + '" target="_blank" rel="noopener"><img src="' + esc(t.fotoUrl) + '" class="upload-preview" alt="Foto Ulasan"></a></div>';
+  }
   h += '<div class="form-grid">';
   h += '<div class="form-group"><label class="form-label">Nama Pelanggan *</label><input type="text" id="tm-nama" class="form-input" value="' + esc(t.nama) + '" required></div>';
-  h += '<div class="form-group"><label class="form-label">Label</label><input type="text" id="tm-label" class="form-input" value="' + esc(t.label) + '"></div>';
+  h += '<div class="form-group"><label class="form-label">Label / Produk</label><input type="text" id="tm-label" class="form-input" value="' + esc(t.label) + '"></div>';
   h += '<div class="form-group"><label class="form-label">Rating (1-5)</label><input type="number" id="tm-rating" class="form-input" min="1" max="5" value="' + esc(t.rating) + '"></div>';
   h += '<div class="form-group"><label class="form-label">Status</label><select id="tm-status" class="form-select"><option value="Aktif"' + (t.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option value="Nonaktif"' + (t.status === 'Nonaktif' ? ' selected' : '') + '>Nonaktif</option></select></div>';
   h += '<div class="form-group full"><label class="form-label">Isi Ulasan *</label><textarea id="tm-ulasan" class="form-textarea" required>' + esc(t.ulasan) + '</textarea></div>';
@@ -1774,9 +1779,11 @@ function openTestiModal(item, onSaved) {
         label: document.getElementById('tm-label').value.trim(),
         rating: parseInt(document.getElementById('tm-rating').value, 10) || 5,
         ulasan: document.getElementById('tm-ulasan').value.trim(),
-        status: document.getElementById('tm-status').value
+        status: document.getElementById('tm-status').value,
+        fotoUrl: t.fotoUrl || ''
       });
-      showToast('Testimoni disimpan!', 'success');
+      invalidateCache('reviews:');
+      showToast('Ulasan berhasil disimpan!', 'success');
       closeFn();
       onSaved();
     } catch (err) {
@@ -1787,24 +1794,30 @@ function openTestiModal(item, onSaved) {
 
 function openCustomRefModal(item, onSaved, lockTipe) {
   var root = document.getElementById('dialog-modal-root');
-  var r = item || { id: '', tipe: 'Ukuran', nama: '', harga: 0, status: 'Aktif' };
+  var r = item || { id: '', tipe: 'UkuranProduk', nama: '', harga: 0, status: 'Aktif' };
   var titleLabel = r.tipe === 'UkuranProduk'
-    ? (r.id ? 'Edit Ukuran Produk Biasa' : 'Tambah Ukuran Produk Biasa')
-    : (r.tipe === 'Ukuran'
-      ? (r.id ? 'Edit Ukuran Custom Cake' : 'Tambah Ukuran Custom Cake')
-      : (r.id ? 'Edit Rasa Custom Cake' : 'Tambah Rasa Custom Cake'));
+    ? (r.id ? 'Edit Ukuran Produk' : 'Tambah Ukuran Produk')
+    : (r.tipe === 'TambahanOpsional'
+      ? (r.id ? 'Edit Tambahan Opsional' : 'Tambah Tambahan Opsional')
+      : (r.id ? 'Edit Rasa Base Cake' : 'Tambah Rasa Base Cake'));
+
+  var placeholderName = r.tipe === 'UkuranProduk'
+    ? 'Contoh: Diameter 16 cm (2 Layer)'
+    : (r.tipe === 'TambahanOpsional'
+      ? 'Contoh: Lilin Custom / Topping Cokelat / Kartu Ucapan'
+      : 'Contoh: Chocolate Fudge / Red Velvet');
 
   var h = '<div class="modal-backdrop"><div class="dialog-modal">';
   h += '<div class="receipt-modal-head"><span class="receipt-modal-title">' + esc(titleLabel) + '</span><button type="button" class="modal-close-btn" id="btn-close-rm">' + icon('close', 20) + '</button></div>';
   h += '<form id="rm-form"><div class="dialog-body">';
   h += '<div class="form-grid">';
-  h += '<div class="form-group"><label class="form-label">Kategori Ukuran / Pilihan</label><select id="rm-tipe" class="form-select"' + (lockTipe ? ' disabled' : '') + '>';
-  h += '<option value="UkuranProduk"' + (r.tipe === 'UkuranProduk' ? ' selected' : '') + '>Ukuran Produk Biasa (Checkout)</option>';
-  h += '<option value="Ukuran"' + (r.tipe === 'Ukuran' ? ' selected' : '') + '>Ukuran Custom Cake</option>';
-  h += '<option value="Rasa"' + (r.tipe === 'Rasa' ? ' selected' : '') + '>Rasa Custom Cake</option>';
+  h += '<div class="form-group"><label class="form-label">Kategori Pilihan</label><select id="rm-tipe" class="form-select"' + (lockTipe ? ' disabled' : '') + '>';
+  h += '<option value="UkuranProduk"' + (r.tipe === 'UkuranProduk' ? ' selected' : '') + '>Ukuran Produk (Checkout)</option>';
+  h += '<option value="Rasa"' + (r.tipe === 'Rasa' ? ' selected' : '') + '>Rasa Base Cake (Checkout)</option>';
+  h += '<option value="TambahanOpsional"' + (r.tipe === 'TambahanOpsional' ? ' selected' : '') + '>Tambahan Opsional (Checkout)</option>';
   h += '</select></div>';
   h += '<div class="form-group"><label class="form-label">Harga (Rp) *</label><input type="number" id="rm-harga" class="form-input" value="' + esc(r.harga) + '" min="0" required></div>';
-  h += '<div class="form-group full"><label class="form-label">Nama Ukuran / Pilihan *</label><input type="text" id="rm-nama" class="form-input" value="' + esc(r.nama) + '" placeholder="Contoh: Diameter 16 cm (2 Layer)" required></div>';
+  h += '<div class="form-group full"><label class="form-label">Nama Pilihan *</label><input type="text" id="rm-nama" class="form-input" value="' + esc(r.nama) + '" placeholder="' + esc(placeholderName) + '" required></div>';
   h += '<div class="form-group full"><label class="form-label">Status</label><select id="rm-status" class="form-select"><option value="Aktif"' + (r.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option value="Nonaktif"' + (r.status === 'Nonaktif' ? ' selected' : '') + '>Nonaktif</option></select></div>';
   h += '</div></div><div class="dialog-foot"><button type="button" class="btn btn-outline btn-sm" id="btn-cancel-rm">Batal</button><button type="submit" class="btn btn-cocoa btn-sm">Simpan</button></div></form></div></div>';
   root.innerHTML = h;

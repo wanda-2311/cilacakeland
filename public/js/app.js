@@ -4,9 +4,8 @@ import { icon } from './icons.js';
 import { esc, formatWaLink, showToast } from './utils.js';
 import { state, subscribe, getCartCount, getStoreInfo } from './store.js';
 import { apiCached, isApiConfigured } from './api.js';
-import { renderHomePage, renderMenuPage, renderTrackPage } from './storefront.js';
+import { renderHomePage, renderMenuPage, renderTrackPage, renderReviewsPage } from './storefront.js';
 import { openCartDrawer, renderCheckoutPage } from './checkout.js';
-import { renderCustomCakePage } from './custom-cake.js';
 
 var deferredInstallPrompt = null;
 
@@ -65,7 +64,7 @@ function renderOverflowMenu() {
   var html = '';
   html += buildOverflowBtn('home', 'store', 'Beranda', r === 'home');
   html += buildOverflowBtn('menu', 'cake', 'Katalog Menu', r === 'menu');
-  html += buildOverflowBtn('custom', 'sparkles', 'Request Custom Cake', r === 'custom');
+  html += buildOverflowBtn('reviews', 'star', 'Ulasan Pelanggan', r === 'reviews');
   html += buildOverflowBtn('track', 'receipt', 'Lacak Pesanan & Struk', r === 'track');
   menu.innerHTML = html;
 
@@ -91,7 +90,7 @@ function renderBottomDock() {
   var html = '';
   html += buildDockBtn('home', 'store', 'Beranda', r === 'home');
   html += buildDockBtn('menu', 'cake', 'Menu', r === 'menu');
-  html += buildDockBtn('custom', 'sparkles', 'Custom', r === 'custom');
+  html += buildDockBtn('reviews', 'star', 'Ulasan', r === 'reviews');
   html += buildDockBtn('track', 'receipt', 'Lacak', r === 'track');
   html += '<button type="button" class="dock-item' + (r === 'checkout' ? ' active' : '') + '" id="dock-btn-cart" aria-label="Keranjang">';
   html += '<span class="dock-icon">' + icon('cart', 19) + '<span class="dock-badge' + (count <= 0 ? ' hidden' : '') + '" id="dock-cart-badge">' + count + '</span></span>';
@@ -134,7 +133,10 @@ export function navigate(route, params) {
     window.location.href = '/admin';
     return;
   }
-  var validRoutes = ['home', 'menu', 'custom', 'track', 'checkout'];
+  if (route === 'custom') {
+    route = 'menu';
+  }
+  var validRoutes = ['home', 'menu', 'reviews', 'track', 'checkout'];
   var target = validRoutes.indexOf(route) !== -1 ? route : 'home';
   state.route = target;
 
@@ -156,8 +158,8 @@ function renderCurrentView(params) {
     renderHomePage(main, navigate);
   } else if (state.route === 'menu') {
     renderMenuPage(main, navigate);
-  } else if (state.route === 'custom') {
-    renderCustomCakePage(main, navigate);
+  } else if (state.route === 'reviews') {
+    renderReviewsPage(main, navigate);
   } else if (state.route === 'track') {
     renderTrackPage(main, params);
   } else if (state.route === 'checkout') {
@@ -181,11 +183,12 @@ async function loadStorefrontInit(forceRefresh) {
     state.featuredProducts = data.featuredProducts || [];
     state.categories = data.categories || [];
     state.testimonials = data.testimonials || [];
+    state.reviewSummary = data.reviewSummary || { avgRating: 5, totalReviews: state.testimonials.length };
     state.zones = data.zones || [];
-    state.customRefs = data.customRefs || { Ukuran: [], Rasa: [], UkuranProduk: [] };
+    state.customRefs = data.customRefs || { Ukuran: [], Rasa: [], UkuranProduk: [], TambahanOpsional: [] };
     state.initialized = true;
     updateStoreBranding();
-    if (state.route === 'home' || state.route === 'custom' || state.route === 'checkout') {
+    if (state.route === 'home' || state.route === 'reviews' || state.route === 'checkout') {
       renderCurrentView();
     }
   } catch (err) {

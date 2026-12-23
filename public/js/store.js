@@ -11,8 +11,9 @@ export var state = {
   featuredProducts: [],
   categories: [],
   testimonials: [],
+  reviewSummary: { avgRating: 5, totalReviews: 0 },
   zones: [],
-  customRefs: { Ukuran: [], Rasa: [], UkuranProduk: [] },
+  customRefs: { Ukuran: [], Rasa: [], UkuranProduk: [], TambahanOpsional: [] },
   cart: loadCart(),
   adminToken: sessionStorage.getItem(ADMIN_TOKEN_KEY) || '',
   adminUser: sessionStorage.getItem(ADMIN_USER_KEY) || '',
@@ -44,7 +45,13 @@ function loadCart() {
 
 function saveCart() {
   try {
-    localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
+    // Jangan simpan base64 gambar besar ke localStorage (tetap aman di memori selama checkout)
+    var lean = state.cart.map(function (it) {
+      var copy = Object.assign({}, it);
+      delete copy.fotoRefBase64;
+      return copy;
+    });
+    localStorage.setItem(CART_KEY, JSON.stringify(lean));
   } catch (e) {
     // Abaikan jika storage penuh
   }
@@ -89,8 +96,23 @@ export function addToCart(product, qty, selectedVariant) {
       stok: Number(product.stok) || 99,
       tipe: product.tipe || 'Ready Stock',
       varianUkuran: variants,
+      rasa: '',
+      rasaHarga: 0,
+      catatanCustom: '',
+      fotoRefBase64: '',
       qty: addQty
     });
+  }
+  notifyCartChange();
+}
+
+export function updateCartItemCustom(cartKey, patch) {
+  for (var i = 0; i < state.cart.length; i++) {
+    var k = getItemCartKey(state.cart[i]);
+    if (k === cartKey || state.cart[i].id === cartKey) {
+      Object.assign(state.cart[i], patch || {});
+      break;
+    }
   }
   notifyCartChange();
 }
@@ -225,7 +247,8 @@ export function getCartCount() {
 export function getCartSubtotal() {
   var total = 0;
   for (var i = 0; i < state.cart.length; i++) {
-    total += (Number(state.cart[i].harga) || 0) * state.cart[i].qty;
+    var unitPrice = (Number(state.cart[i].harga) || 0) + (Number(state.cart[i].rasaHarga) || 0);
+    total += unitPrice * state.cart[i].qty;
   }
   return total;
 }

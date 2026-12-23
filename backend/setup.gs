@@ -2,7 +2,7 @@
  * ============================================================================
  * CILA CAKELAND — SETUP DATABASE & SAFE MIGRATION (setup.gs)
  * ============================================================================
- * Jalankan fungsi `setupDatabase()` sekali setelah menempelkan kode ke
+ * Jalankan fungsi setupDatabase() sekali setelah menempelkan kode ke
  * Google Apps Script yang terhubung dengan Google Sheets Anda.
  *
  * Aman dijalankan berulang kali (Safe Migration / Idempoten):
@@ -114,7 +114,9 @@ var SHEETS_SCHEMA = [
       'LabelPelanggan',
       'Rating',
       'IsiUlasan',
-      'StatusTampil'
+      'StatusTampil',
+      'FotoURL',
+      'TanggalReview'
     ]
   },
   {
@@ -190,6 +192,37 @@ function setupDatabase() {
     }
   }
 
+  // Safe Migration tambahan: pastikan ada contoh TambahanOpsional bila belum ada satupun
+  var refSheet = ss.getSheetByName(SHEET_NAMES.HARGA_CUSTOM);
+  if (refSheet && refSheet.getLastRow() > 1) {
+    var existingRefs = refSheet.getRange(2, 1, refSheet.getLastRow() - 1, 5).getValues();
+    var hasAddons = false;
+    var maxRefNum = 0;
+    for (var rx = 0; rx < existingRefs.length; rx++) {
+      if (String(existingRefs[rx][1] || '').trim() === 'TambahanOpsional') hasAddons = true;
+      var ridStr = String(existingRefs[rx][0] || '').trim();
+      if (ridStr.indexOf('REF-') === 0) {
+        var rnum = parseInt(ridStr.substring(4), 10);
+        if (!isNaN(rnum) && rnum > maxRefNum) maxRefNum = rnum;
+      }
+    }
+    if (!hasAddons) {
+      var defaultAddons = [
+        ['TambahanOpsional', 'Lilin Custom / Angka', 10000, 'Aktif'],
+        ['TambahanOpsional', 'Topping / Tulisan Cokelat', 15000, 'Aktif'],
+        ['TambahanOpsional', 'Kartu Ucapan Custom', 5000, 'Aktif'],
+        ['TambahanOpsional', 'Pita & Kotak Kado Premium', 20000, 'Aktif']
+      ];
+      for (var da = 0; da < defaultAddons.length; da++) {
+        maxRefNum++;
+        var pad = String(maxRefNum);
+        while (pad.length < 3) pad = '0' + pad;
+        refSheet.appendRow(['REF-' + pad, defaultAddons[da][0], defaultAddons[da][1], defaultAddons[da][2], defaultAddons[da][3]]);
+      }
+      report.push('Ditambahkan 4 TambahanOpsional awal di HargaCustomRef');
+    }
+  }
+
   // Siapkan kredensial Admin awal & folder Google Drive
   initAdminProperties_();
   var folderId = ensureAssetDriveFolder_();
@@ -235,10 +268,11 @@ function seedInitialRows_(sheet, sheetName) {
     ];
     sheet.getRange(2, 1, sampleZones.length, sampleZones[0].length).setValues(sampleZones);
   } else if (sheetName === SHEET_NAMES.TESTIMONI) {
+    var nowFmt = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm');
     var sampleTesti = [
-      ['TST-001', 'Nadia Rahma', 'Pelanggan Setia', 5, 'Kuenya super lembut, manisnya pas dan tidak bikin eneg. Dekorasinya juga persis banget sama request!', 'Aktif'],
-      ['TST-002', 'Dina Permata', 'Order Custom Cake', 5, 'Pesan custom birthday cake untuk anak, responnya cepat, pengiriman tepat waktu, dan semua tamu suka rasanya.', 'Aktif'],
-      ['TST-003', 'Fajar Pratama', 'Pembeli Terverifikasi', 5, 'Dark Choco Ganache-nya juara! Cokelatnya berasa premium dan kemasannya rapi banget buat kado.', 'Aktif']
+      ['TST-001', 'Nadia Rahma', 'Pelanggan Setia', 5, 'Kuenya super lembut, manisnya pas dan tidak bikin eneg. Dekorasinya juga persis banget sama request!', 'Aktif', '', nowFmt],
+      ['TST-002', 'Dina Permata', 'Birthday Cake', 5, 'Pesan birthday cake dengan tulisan custom & kartu ucapan, responnya cepat, pengiriman tepat waktu, semua tamu suka!', 'Aktif', '', nowFmt],
+      ['TST-003', 'Fajar Pratama', 'Dark Choco Ganache', 5, 'Dark Choco Ganache-nya juara! Cokelatnya berasa premium dan kemasannya rapi banget buat kado.', 'Aktif', '', nowFmt]
     ];
     sheet.getRange(2, 1, sampleTesti.length, sampleTesti[0].length).setValues(sampleTesti);
   } else if (sheetName === SHEET_NAMES.PENGATURAN) {
@@ -273,7 +307,11 @@ function seedInitialRows_(sheet, sheetName) {
       ['REF-013', 'Isian', 'Oreo Crumble Cream', 15000, 'Aktif'],
       ['REF-014', 'UkuranProduk', 'Diameter 14 cm', 145000, 'Aktif'],
       ['REF-015', 'UkuranProduk', 'Diameter 16 cm', 185000, 'Aktif'],
-      ['REF-016', 'UkuranProduk', 'Diameter 18 cm', 235000, 'Aktif']
+      ['REF-016', 'UkuranProduk', 'Diameter 18 cm', 235000, 'Aktif'],
+      ['REF-017', 'TambahanOpsional', 'Lilin Custom / Angka', 10000, 'Aktif'],
+      ['REF-018', 'TambahanOpsional', 'Topping / Tulisan Cokelat', 15000, 'Aktif'],
+      ['REF-019', 'TambahanOpsional', 'Kartu Ucapan Custom', 5000, 'Aktif'],
+      ['REF-020', 'TambahanOpsional', 'Pita & Kotak Kado Premium', 20000, 'Aktif']
     ];
     sheet.getRange(2, 1, sampleRefs.length, sampleRefs[0].length).setValues(sampleRefs);
   }
@@ -281,7 +319,7 @@ function seedInitialRows_(sheet, sheetName) {
 
 /**
  * Inisialisasi kredensial awal Admin di Script Properties (aman, bukan di kode frontend).
- * Login awal: username `admin`, password `cila2026` (segera ubah melalui Panel Admin).
+ * Login awal: username admin, password cila2026 (segera ubah melalui Panel Admin).
  */
 function initAdminProperties_() {
   var props = PropertiesService.getScriptProperties();

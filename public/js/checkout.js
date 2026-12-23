@@ -1,4 +1,4 @@
-/* Keranjang Drawer & Halaman Checkout (Pick Up / Delivery Zona + COD / QRIS Upload Bukti) */
+/* Keranjang Drawer & Halaman Checkout (Custom per Produk + Tambahan Opsional + Pick Up/Delivery + COD/QRIS) */
 
 import { icon } from './icons.js';
 import { esc, formatRupiah, showToast, compressImageFile, getPlaceholderImg } from './utils.js';
@@ -6,6 +6,7 @@ import {
   state,
   updateCartQty,
   updateCartItemVariant,
+  updateCartItemCustom,
   syncCartVariantsFromProducts,
   removeFromCart,
   clearCart,
@@ -30,6 +31,7 @@ export function openCartDrawer(navigate) {
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
         var itemKey = it.cartKey || (it.id + '::' + (it.ukuran || ''));
+        var unitPrice = (Number(it.harga) || 0) + (Number(it.rasaHarga) || 0);
         bodyHtml += '<div class="cart-item">';
         bodyHtml += '<img src="' + esc(it.fotoUrl || getPlaceholderImg()) + '" alt="' + esc(it.nama) + '" class="cart-item-img" onerror="this.src=\'' + esc(getPlaceholderImg()) + '\'">';
         bodyHtml += '<div class="cart-item-info">';
@@ -37,7 +39,10 @@ export function openCartDrawer(navigate) {
         if (it.ukuran) {
           bodyHtml += '<div style="font-size:12px;color:var(--cocoa-600);margin-top:1px;">Ukuran: <strong>' + esc(it.ukuran) + '</strong></div>';
         }
-        bodyHtml += '<div style="font-size:13px;color:var(--pink-600);font-weight:700;">' + esc(formatRupiah(it.harga)) + '</div>';
+        if (it.rasa) {
+          bodyHtml += '<div style="font-size:12px;color:var(--cocoa-600);">Rasa: ' + esc(it.rasa) + '</div>';
+        }
+        bodyHtml += '<div style="font-size:13px;color:var(--pink-600);font-weight:700;">' + esc(formatRupiah(unitPrice)) + '</div>';
         bodyHtml += '<div class="cart-qty-ctrl">';
         bodyHtml += '<button type="button" class="qty-btn" data-qty-minus="' + esc(itemKey) + '">' + icon('minus', 14) + '</button>';
         bodyHtml += '<span style="font-weight:700;min-width:22px;text-align:center;">' + it.qty + '</span>';
@@ -56,7 +61,7 @@ export function openCartDrawer(navigate) {
     if (items.length > 0) {
       html += '<div class="drawer-foot">';
       html += '<div class="summary-row" style="font-weight:700;color:var(--cocoa-900);font-size:16px;"><span>Subtotal</span><span>' + esc(formatRupiah(subtotal)) + '</span></div>';
-      html += '<p class="form-hint" style="margin-bottom:12px;">Ongkir Delivery akan dihitung otomatis sesuai zona di halaman Checkout.</p>';
+      html += '<p class="form-hint" style="margin-bottom:12px;">Custom ukuran, rasa, tulisan, foto desain &amp; tambahan opsional (lilin/cokelat/kartu ucapan) tersedia di halaman Checkout.</p>';
       html += '<button type="button" class="btn btn-cocoa btn-block" id="btn-drawer-checkout">Lanjut ke Checkout ' + icon('arrowRight', 16) + '</button>';
       html += '</div>';
     }
@@ -106,7 +111,7 @@ export function openCartDrawer(navigate) {
 
 export function renderCheckoutPage(container, navigate) {
   if (state.cart.length === 0) {
-    container.innerHTML = '<div class="container" style="padding:48px 20px;max-width:620px;"><div class="empty-state">' + icon('cart', 40) + '<h3>Keranjang Belanja Kosong</h3><p style="margin-bottom:18px;">Pilih kue terlebih dahulu sebelum melanjutkan checkout.</p><button type="button" class="btn btn-cocoa" id="chk-back-menu">Lihat Katalog Menu</button></div></div>';
+    container.innerHTML = '<div class="container" style="padding:48px 20px;max-width:620px;"><div class="empty-state">' + icon('cart', 40) + '<h3>Keranjang Belanja Kosong</h3><p style="margin-bottom:18px;">Pilih kue terlebih dahulu di Katalog Menu — setiap kue bisa Anda custom ukuran, rasa, tulisan, hingga aksesoris di halaman Checkout.</p><button type="button" class="btn btn-cocoa" id="chk-back-menu">Lihat Katalog Menu</button></div></div>';
     document.getElementById('chk-back-menu').addEventListener('click', function () { navigate('menu'); });
     return;
   }
@@ -117,7 +122,8 @@ export function renderCheckoutPage(container, navigate) {
     metodePengiriman: 'Pick Up',
     zonaId: zones.length > 0 ? zones[0].id : '',
     metodeBayar: 'COD',
-    buktiBayarBase64: ''
+    buktiBayarBase64: '',
+    selectedAddons: {} // { addonId: { id, nama, harga, catatan } }
   };
 
   function getSelectedZone() {
@@ -128,6 +134,24 @@ export function renderCheckoutPage(container, navigate) {
     return null;
   }
 
+  function getSelectedAddonsList() {
+    var keys = Object.keys(formState.selectedAddons);
+    var out = [];
+    for (var i = 0; i < keys.length; i++) {
+      out.push(formState.selectedAddons[keys[i]]);
+    }
+    return out;
+  }
+
+  function getAddonsSubtotal() {
+    var list = getSelectedAddonsList();
+    var sum = 0;
+    for (var i = 0; i < list.length; i++) {
+      sum += Number(list[i].harga) || 0;
+    }
+    return sum;
+  }
+
   var zoneOptions = '';
   for (var z = 0; z < zones.length; z++) {
     zoneOptions += '<option value="' + esc(zones[z].id) + '">' + esc(zones[z].nama) + ' — ' + esc(formatRupiah(zones[z].tarif)) + ' (' + esc(zones[z].estimasi) + ')</option>';
@@ -135,8 +159,8 @@ export function renderCheckoutPage(container, navigate) {
 
   var html = '';
   html += '<div class="page-hero-bar"><div class="container">';
-  html += '<h1 class="page-title">Checkout Pesanan</h1>';
-  html += '<p class="page-sub">Lengkapi data pemesan, pilih Pick Up atau Delivery, dan metode pembayaran COD atau QRIS.</p>';
+  html += '<h1 class="page-title">Checkout &amp; Custom Pesanan</h1>';
+  html += '<p class="page-sub">Atur ukuran, rasa, tulisan/foto custom tiap kue, pilih tambahan opsional, lalu pilih Pick Up / Delivery &amp; COD / QRIS.</p>';
   html += '</div></div>';
 
   html += '<div class="container">';
@@ -145,32 +169,39 @@ export function renderCheckoutPage(container, navigate) {
   // KOLOM KIRI: FORMULIR
   html += '<div style="display:flex;flex-direction:column;gap:20px;">';
 
-  // 1. Pesanan & Pilihan Ukuran
+  // 1. Pesanan & Custom Per Produk
   html += '<div class="card">';
   html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">';
-  html += '<h2 class="card-title" style="margin:0;">1. Pesanan &amp; Pilihan Ukuran</h2>';
-  html += '<button type="button" class="mini-btn" id="chk-btn-refresh-sizes">' + icon('refresh', 13) + ' Segarkan Ukuran</button>';
+  html += '<h2 class="card-title" style="margin:0;">1. Pesanan &amp; Custom Kue</h2>';
+  html += '<button type="button" class="mini-btn" id="chk-btn-refresh-sizes">' + icon('refresh', 13) + ' Segarkan Opsi</button>';
   html += '</div>';
-  html += '<p class="form-hint" style="margin-bottom:14px;">Pilih atau sesuaikan ukuran kue dan jumlah pesanan Anda sebelum checkout.</p>';
+  html += '<p class="form-hint" style="margin-bottom:14px;">Setiap kue bisa Anda custom ukuran, rasa, tulisan/tema, dan foto referensi desain.</p>';
   html += '<div id="chk-size-notice"></div>';
   html += '<div id="chk-editable-items"></div>';
   html += '</div>';
 
-  // 2. Data Pemesan
+  // 2. Tambahan Opsional (Lilin Custom, Cokelat, Kartu Ucapan, dll.)
   html += '<div class="card">';
-  html += '<h2 class="card-title">2. Data Pemesan</h2>';
+  html += '<h2 class="card-title">2. Tambahan Opsional</h2>';
+  html += '<p class="form-hint" style="margin-top:-8px;margin-bottom:14px;">Centang jika ingin menambahkan lilin custom, cokelat, kartu ucapan, atau perlengkapan lainnya.</p>';
+  html += '<div id="chk-addons-slot"></div>';
+  html += '</div>';
+
+  // 3. Data Pemesan
+  html += '<div class="card">';
+  html += '<h2 class="card-title">3. Data Pemesan</h2>';
   html += '<div class="form-grid">';
   html += '<div class="form-group"><label class="form-label" for="chk-nama">Nama Lengkap *</label><input type="text" id="chk-nama" class="form-input" placeholder="Nama penerima pesanan" required></div>';
   html += '<div class="form-group"><label class="form-label" for="chk-wa">Nomor WhatsApp *</label><input type="tel" id="chk-wa" class="form-input" placeholder="08xxxxxxxxxx" required></div>';
   html += '<div class="form-group"><label class="form-label" for="chk-tgl">Tanggal Ambil / Kirim *</label><input type="date" id="chk-tgl" class="form-input" required></div>';
   html += '<div class="form-group"><label class="form-label" for="chk-jam">Jam Diinginkan *</label><input type="time" id="chk-jam" class="form-input" value="14:00" required></div>';
-  html += '<div class="form-group full"><label class="form-label" for="chk-catatan">Catatan Pesanan (Opsional)</label><textarea id="chk-catatan" class="form-textarea" placeholder="Contoh: Tulis Happy Birthday di kartu ucapan, tanpa kacang, dll."></textarea></div>';
+  html += '<div class="form-group full"><label class="form-label" for="chk-catatan">Catatan Tambahan Pesanan (Opsional)</label><textarea id="chk-catatan" class="form-textarea" placeholder="Contoh: Tanpa kacang, kirim sebelum jam 2 siang, dll."></textarea></div>';
   html += '</div>';
   html += '</div>';
 
-  // 3. Pengiriman (Pick Up / Delivery)
+  // 4. Pengiriman (Pick Up / Delivery)
   html += '<div class="card">';
-  html += '<h2 class="card-title">3. Metode Pengambilan / Pengiriman</h2>';
+  html += '<h2 class="card-title">4. Metode Pengambilan / Pengiriman</h2>';
   html += '<div class="segment-group" style="margin-bottom:16px;">';
   html += '<button type="button" class="segment-option active" data-ship="Pick Up">' + icon('store', 22) + '<div><div class="segment-title">Pick Up di Toko</div><div class="segment-sub">Ambil sendiri • Ongkir Rp 0</div></div></button>';
   html += '<button type="button" class="segment-option" data-ship="Delivery">' + icon('truck', 22) + '<div><div class="segment-title">Delivery Kurir</div><div class="segment-sub">Antar ke alamat • Tarif per zona</div></div></button>';
@@ -185,9 +216,9 @@ export function renderCheckoutPage(container, navigate) {
   html += '</div>';
   html += '</div>';
 
-  // 4. Pembayaran (COD / QRIS)
+  // 5. Pembayaran (COD / QRIS)
   html += '<div class="card">';
-  html += '<h2 class="card-title">4. Metode Pembayaran</h2>';
+  html += '<h2 class="card-title">5. Metode Pembayaran</h2>';
   html += '<div class="segment-group">';
   html += '<button type="button" class="segment-option active" data-pay="COD">' + icon('cash', 22) + '<div><div class="segment-title">COD (Bayar di Tempat)</div><div class="segment-sub">Tunai saat ambil / terima kue</div></div></button>';
   html += '<button type="button" class="segment-option" data-pay="QRIS">' + icon('qr', 22) + '<div><div class="segment-title">QRIS Instan</div><div class="segment-sub">Scan QRIS &amp; upload bukti transfer</div></div></button>';
@@ -203,9 +234,8 @@ export function renderCheckoutPage(container, navigate) {
     html += '<div class="notice-box" style="margin:12px 0;">Gambar QRIS belum diunggah di Pengaturan Admin. Hubungi WA <strong>' + esc(store.noWA) + '</strong> untuk meminta kode QRIS.</div>';
   }
   html += '<div class="form-group" style="text-align:left;margin-top:10px;margin-bottom:0;">';
-  html += '<label class="form-label" for="chk-bukti-file">Upload Bukti Transfer QRIS *</label>';
-  html += '<label class="upload-drop" for="chk-bukti-file">' + icon('upload', 22) + '<span style="font-size:13px;font-weight:600;">Klik untuk pilih screenshot bukti bayar</span><span class="form-hint">Otomatis dikompres ringan &amp; aman</span></label>';
-  html += '<input type="file" id="chk-bukti-file" accept="image/*" class="sr-only">';
+  html += '<label class="form-label">Upload Bukti Transfer QRIS *</label>';
+  html += '<label class="upload-drop" style="position:relative;">' + icon('upload', 22) + '<span style="font-size:13px;font-weight:600;">Klik untuk pilih screenshot bukti bayar</span><span class="form-hint">Otomatis dikompres ringan &amp; aman</span><input type="file" id="chk-bukti-file" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>';
   html += '<img id="chk-bukti-preview" class="upload-preview hidden" alt="Preview Bukti QRIS">';
   html += '</div>';
   html += '</div>';
@@ -229,14 +259,10 @@ export function renderCheckoutPage(container, navigate) {
 
   container.innerHTML = html;
 
-  // Set default date = hari ini
   var today = new Date();
-  var yyyy = today.getFullYear();
-  var mm = String(today.getMonth() + 1).padStart(2, '0');
-  var dd = String(today.getDate()).padStart(2, '0');
-  document.getElementById('chk-tgl').value = yyyy + '-' + mm + '-' + dd;
+  document.getElementById('chk-tgl').value = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
 
-  var sizeSyncState = { loading: false, backendOutdated: false };
+  var sizeSyncState = { loading: false };
 
   function getMasterSizes() {
     var list = (state.customRefs && Array.isArray(state.customRefs.UkuranProduk)) ? state.customRefs.UkuranProduk : [];
@@ -247,13 +273,69 @@ export function renderCheckoutPage(container, navigate) {
     return out;
   }
 
-  function renderSizeNotice() {
-    var noticeSlot = document.getElementById('chk-size-notice');
-    if (!noticeSlot) return;
-    if (sizeSyncState.backendOutdated) {
-      noticeSlot.innerHTML = '<div class="notice-box" style="margin-bottom:12px;border-color:var(--warning-border);background:var(--warning-bg);color:var(--warning-text);"><strong>Sinkronisasi Backend Diperlukan:</strong> Apps Script Web App Anda masih menjalankan versi lama sebelum pemisahan <code>UkuranProduk</code>. Silakan update <code>code.gs</code> lalu pilih <strong>Deploy &rarr; Manage deployments &rarr; Edit &rarr; New version &rarr; Deploy</strong> agar daftar ukuran dari Admin tampil di sini.</div>';
-    } else {
-      noticeSlot.innerHTML = '';
+  function getMasterRasa() {
+    return (state.customRefs && Array.isArray(state.customRefs.Rasa)) ? state.customRefs.Rasa : [];
+  }
+
+  function getMasterAddons() {
+    return (state.customRefs && Array.isArray(state.customRefs.TambahanOpsional)) ? state.customRefs.TambahanOpsional : [];
+  }
+
+  function renderAddonsSlot() {
+    var slot = document.getElementById('chk-addons-slot');
+    if (!slot) return;
+    var addons = getMasterAddons();
+    if (addons.length === 0) {
+      slot.innerHTML = '<div class="form-hint">' + (sizeSyncState.loading ? 'Memuat pilihan tambahan opsional...' : 'Belum ada pilihan tambahan opsional yang diaktifkan Admin.') + '</div>';
+      return;
+    }
+
+    var ah = '<div class="addon-grid">';
+    for (var i = 0; i < addons.length; i++) {
+      var ad = addons[i];
+      var checked = Boolean(formState.selectedAddons[ad.id]);
+      var noteVal = checked ? (formState.selectedAddons[ad.id].catatan || '') : '';
+      var priceTxt = Number(ad.harga) > 0 ? ('+' + formatRupiah(ad.harga)) : 'Gratis';
+      ah += '<div class="addon-card' + (checked ? ' selected' : '') + '" data-addon-wrap="' + esc(ad.id) + '">';
+      ah += '<input type="checkbox" class="chk-addon-cb" data-addon-id="' + esc(ad.id) + '"' + (checked ? ' checked' : '') + '>';
+      ah += '<div style="flex:1;min-width:0;">';
+      ah += '<div class="addon-name">' + esc(ad.nama) + '</div>';
+      ah += '<div class="addon-price">' + esc(priceTxt) + '</div>';
+      if (checked) {
+        ah += '<input type="text" class="form-input chk-addon-note" data-addon-id="' + esc(ad.id) + '" value="' + esc(noteVal) + '" placeholder="Catatan (mis. angka lilin / isi kartu ucapan)" style="margin-top:8px;padding:7px 10px;font-size:12px;">';
+      }
+      ah += '</div></div>';
+    }
+    ah += '</div>';
+    slot.innerHTML = ah;
+
+    var cbs = slot.querySelectorAll('.chk-addon-cb');
+    for (var c = 0; c < cbs.length; c++) {
+      cbs[c].addEventListener('change', function (ev) {
+        var aid = ev.currentTarget.getAttribute('data-addon-id');
+        if (ev.currentTarget.checked) {
+          for (var j = 0; j < addons.length; j++) {
+            if (addons[j].id === aid) {
+              formState.selectedAddons[aid] = { id: addons[j].id, nama: addons[j].nama, harga: Number(addons[j].harga) || 0, catatan: '' };
+              break;
+            }
+          }
+        } else {
+          delete formState.selectedAddons[aid];
+        }
+        renderAddonsSlot();
+        renderSummary();
+      });
+    }
+
+    var noteInputs = slot.querySelectorAll('.chk-addon-note');
+    for (var n = 0; n < noteInputs.length; n++) {
+      noteInputs[n].addEventListener('input', function (ev) {
+        var aid = ev.currentTarget.getAttribute('data-addon-id');
+        if (formState.selectedAddons[aid]) {
+          formState.selectedAddons[aid].catatan = ev.currentTarget.value;
+        }
+      });
     }
   }
 
@@ -265,9 +347,10 @@ export function renderCheckoutPage(container, navigate) {
       return;
     }
 
-    renderSizeNotice();
     var masterSizes = getMasterSizes();
+    var rasaList = getMasterRasa();
     var ih = '';
+
     for (var i = 0; i < state.cart.length; i++) {
       var it = state.cart[i];
       var key = it.cartKey || (it.id + '::' + (it.ukuran || ''));
@@ -275,18 +358,23 @@ export function renderCheckoutPage(container, navigate) {
       var useOwn = ownVars.length > 0;
       var sizeList = useOwn ? ownVars : masterSizes;
       var basePrice = it.hargaDasar !== undefined ? Number(it.hargaDasar) : Number(it.harga);
+      var unitTotal = (Number(it.harga) || 0) + (Number(it.rasaHarga) || 0);
 
       ih += '<div class="cart-item" style="align-items:flex-start;">';
       ih += '<img src="' + esc(it.fotoUrl || getPlaceholderImg()) + '" alt="' + esc(it.nama) + '" class="cart-item-img" onerror="this.src=\'' + esc(getPlaceholderImg()) + '\'">';
       ih += '<div class="cart-item-info">';
       ih += '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">';
       ih += '<div style="font-weight:700;font-size:14.5px;color:var(--cocoa-900);">' + esc(it.nama) + '</div>';
-      ih += '<div style="font-weight:800;font-size:14px;color:var(--pink-600);white-space:nowrap;">' + esc(formatRupiah(it.qty * it.harga)) + '</div>';
+      ih += '<div style="font-weight:800;font-size:14px;color:var(--pink-600);white-space:nowrap;">' + esc(formatRupiah(it.qty * unitTotal)) + '</div>';
       ih += '</div>';
 
-      ih += '<div style="margin-top:8px;">';
-      ih += '<label class="form-label" style="font-size:12.5px;margin-bottom:5px;display:block;">Ukuran / Diameter Kue *</label>';
-      ih += '<select class="form-select chk-size-select" data-cart-key="' + esc(key) + '">';
+      // BLOK CUSTOM PER PRODUK
+      ih += '<div class="item-custom-box">';
+
+      // 1. Ukuran / Diameter
+      ih += '<div>';
+      ih += '<label class="form-label" style="font-size:12px;margin-bottom:4px;display:block;">Ukuran / Diameter Kue *</label>';
+      ih += '<select class="form-select chk-size-select" data-cart-key="' + esc(key) + '" style="padding:8px 10px;font-size:13px;">';
       if (!useOwn) {
         var stdSel = !it.ukuran ? ' selected' : '';
         ih += '<option value=""' + stdSel + '>Ukuran Standar Produk (' + esc(formatRupiah(basePrice)) + ')</option>';
@@ -296,10 +384,38 @@ export function renderCheckoutPage(container, navigate) {
         ih += '<option value="' + esc(sizeList[v].ukuran) + '"' + sel + '>' + esc(sizeList[v].ukuran) + ' (' + esc(formatRupiah(sizeList[v].harga)) + ')</option>';
       }
       ih += '</select>';
-      if (sizeList.length === 0) {
-        ih += '<div class="form-hint" style="margin-top:4px;">' + (sizeSyncState.loading ? 'Menyinkronkan daftar ukuran dari Admin...' : 'Belum ada ukuran tambahan di Admin (Tab Ukuran &amp; Harga &rarr; Produk Biasa).') + '</div>';
+      ih += '</div>';
+
+      // 2. Rasa Base Cake (Opsional)
+      if (rasaList.length > 0) {
+        ih += '<div>';
+        ih += '<label class="form-label" style="font-size:12px;margin-bottom:4px;display:block;">Pilihan Rasa Base (Opsional)</label>';
+        ih += '<select class="form-select chk-rasa-select" data-cart-key="' + esc(key) + '" style="padding:8px 10px;font-size:13px;">';
+        ih += '<option value="" data-price="0"' + (!it.rasa ? ' selected' : '') + '>Rasa Standar Kue (Termasuk)</option>';
+        for (var r = 0; r < rasaList.length; r++) {
+          var rSel = rasaList[r].nama === it.rasa ? ' selected' : '';
+          var rExtra = Number(rasaList[r].harga) > 0 ? (' (+' + formatRupiah(rasaList[r].harga) + ')') : ' (Termasuk)';
+          ih += '<option value="' + esc(rasaList[r].nama) + '" data-price="' + (Number(rasaList[r].harga) || 0) + '"' + rSel + '>' + esc(rasaList[r].nama + rExtra) + '</option>';
+        }
+        ih += '</select>';
+        ih += '</div>';
+      }
+
+      // 3. Custom Tulisan / Tema Warna
+      ih += '<div>';
+      ih += '<label class="form-label" style="font-size:12px;margin-bottom:4px;display:block;">Custom Tulisan / Tema di Kue (Opsional)</label>';
+      ih += '<input type="text" class="form-input chk-custom-note" data-cart-key="' + esc(key) + '" value="' + esc(it.catatanCustom || '') + '" placeholder="Mis. Tulisan: Happy 21st Alya, tema pink pita" style="padding:8px 10px;font-size:13px;">';
+      ih += '</div>';
+
+      // 4. Foto Referensi Custom (Opsional)
+      ih += '<div>';
+      ih += '<label class="upload-drop" style="position:relative;padding:9px 12px;flex-direction:row;justify-content:center;gap:8px;">' + icon('upload', 16) + '<span style="font-size:12px;font-weight:700;">' + (it.fotoRefBase64 ? 'Ganti Foto Referensi Custom' : 'Upload Foto Referensi Custom (Opsional)') + '</span><input type="file" class="chk-ref-file" data-cart-key="' + esc(key) + '" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;"></label>';
+      if (it.fotoRefBase64) {
+        ih += '<img src="' + esc(it.fotoRefBase64) + '" alt="Preview Custom" class="upload-preview" style="max-height:110px;">';
       }
       ih += '</div>';
+
+      ih += '</div>'; // end item-custom-box
 
       ih += '<div class="cart-qty-ctrl" style="margin-top:10px;">';
       ih += '<button type="button" class="qty-btn chk-qty-minus" data-cart-key="' + esc(key) + '">' + icon('minus', 14) + '</button>';
@@ -314,10 +430,50 @@ export function renderCheckoutPage(container, navigate) {
     var selects = slot.querySelectorAll('.chk-size-select');
     for (var s = 0; s < selects.length; s++) {
       selects[s].addEventListener('change', function (ev) {
-        var cKey = ev.currentTarget.getAttribute('data-cart-key');
-        updateCartItemVariant(cKey, ev.currentTarget.value, masterSizes);
+        updateCartItemVariant(ev.currentTarget.getAttribute('data-cart-key'), ev.currentTarget.value, masterSizes);
         renderEditableItems();
         renderSummary();
+      });
+    }
+
+    var rasaSelects = slot.querySelectorAll('.chk-rasa-select');
+    for (var rs = 0; rs < rasaSelects.length; rs++) {
+      rasaSelects[rs].addEventListener('change', function (ev) {
+        var opt = ev.currentTarget.options[ev.currentTarget.selectedIndex];
+        var rPrice = opt ? (Number(opt.getAttribute('data-price')) || 0) : 0;
+        updateCartItemCustom(ev.currentTarget.getAttribute('data-cart-key'), {
+          rasa: ev.currentTarget.value,
+          rasaHarga: rPrice
+        });
+        renderEditableItems();
+        renderSummary();
+      });
+    }
+
+    var customNotes = slot.querySelectorAll('.chk-custom-note');
+    for (var cn = 0; cn < customNotes.length; cn++) {
+      customNotes[cn].addEventListener('input', function (ev) {
+        updateCartItemCustom(ev.currentTarget.getAttribute('data-cart-key'), {
+          catatanCustom: ev.currentTarget.value
+        });
+      });
+    }
+
+    var refFiles = slot.querySelectorAll('.chk-ref-file');
+    for (var rf = 0; rf < refFiles.length; rf++) {
+      refFiles[rf].addEventListener('change', async function (ev) {
+        var f = ev.target.files[0];
+        if (!f) return;
+        var cKey = ev.currentTarget.getAttribute('data-cart-key');
+        try {
+          showToast('Mengompres foto referensi custom...', '');
+          var b64 = await compressImageFile(f, 900, 0.78);
+          updateCartItemCustom(cKey, { fotoRefBase64: b64 });
+          renderEditableItems();
+          showToast('Foto referensi custom siap dikirim.', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       });
     }
 
@@ -329,7 +485,6 @@ export function renderCheckoutPage(container, navigate) {
         renderSummary();
       });
     }
-
     var pBtns = slot.querySelectorAll('.chk-qty-plus');
     for (var p = 0; p < pBtns.length; p++) {
       pBtns[p].addEventListener('click', function (ev) {
@@ -338,7 +493,6 @@ export function renderCheckoutPage(container, navigate) {
         renderSummary();
       });
     }
-
     var dBtns = slot.querySelectorAll('.chk-qty-del');
     for (var d = 0; d < dBtns.length; d++) {
       dBtns[d].addEventListener('click', function (ev) {
@@ -350,7 +504,9 @@ export function renderCheckoutPage(container, navigate) {
   }
 
   function renderSummary() {
-    var subtotal = getCartSubtotal();
+    var itemsSub = getCartSubtotal();
+    var addonsSub = getAddonsSubtotal();
+    var subtotal = itemsSub + addonsSub;
     var zone = getSelectedZone();
     var ongkir = zone ? (Number(zone.tarif) || 0) : 0;
     var total = subtotal + ongkir;
@@ -358,12 +514,24 @@ export function renderCheckoutPage(container, navigate) {
     var listHtml = '';
     for (var i = 0; i < state.cart.length; i++) {
       var it = state.cart[i];
+      var unitP = (Number(it.harga) || 0) + (Number(it.rasaHarga) || 0);
       var labelNama = it.ukuran ? (it.nama + ' (' + it.ukuran + ')') : it.nama;
       listHtml += '<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--pink-100);font-size:13.5px;">';
-      listHtml += '<span><strong>' + it.qty + 'x</strong> ' + esc(labelNama) + '</span>';
-      listHtml += '<span style="font-weight:700;white-space:nowrap;">' + esc(formatRupiah(it.qty * it.harga)) + '</span>';
+      listHtml += '<div><span><strong>' + it.qty + 'x</strong> ' + esc(labelNama) + '</span>';
+      if (it.rasa) listHtml += '<div class="form-hint">Rasa: ' + esc(it.rasa) + '</div>';
+      listHtml += '</div>';
+      listHtml += '<span style="font-weight:700;white-space:nowrap;">' + esc(formatRupiah(it.qty * unitP)) + '</span>';
       listHtml += '</div>';
     }
+
+    var addonsList = getSelectedAddonsList();
+    for (var a = 0; a < addonsList.length; a++) {
+      listHtml += '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--pink-100);font-size:13px;color:var(--cocoa-700);">';
+      listHtml += '<span>+ ' + esc(addonsList[a].nama) + '</span>';
+      listHtml += '<span style="font-weight:700;white-space:nowrap;">' + esc(formatRupiah(addonsList[a].harga)) + '</span>';
+      listHtml += '</div>';
+    }
+
     document.getElementById('chk-items-list').innerHTML = listHtml;
     document.getElementById('chk-subtotal').textContent = formatRupiah(subtotal);
     document.getElementById('chk-ongkir').textContent = formatRupiah(ongkir);
@@ -372,10 +540,11 @@ export function renderCheckoutPage(container, navigate) {
     if (qrisAmt) qrisAmt.textContent = formatRupiah(total);
   }
 
-  async function refreshCheckoutSizes(force) {
+  async function refreshCheckoutOptions(force) {
     if (!isApiConfigured()) return;
     sizeSyncState.loading = true;
     renderEditableItems();
+    renderAddonsSlot();
     try {
       var results = await Promise.all([
         apiCached('init', 'getStorefrontInit', {}, force),
@@ -384,46 +553,40 @@ export function renderCheckoutPage(container, navigate) {
       var initData = results[0];
       var prodData = results[1];
       if (initData && initData.customRefs) {
-        var hasKey = Object.prototype.hasOwnProperty.call(initData.customRefs, 'UkuranProduk');
-        sizeSyncState.backendOutdated = !hasKey;
         state.customRefs = {
           Ukuran: initData.customRefs.Ukuran || [],
           Rasa: initData.customRefs.Rasa || [],
-          UkuranProduk: initData.customRefs.UkuranProduk || []
+          UkuranProduk: initData.customRefs.UkuranProduk || [],
+          TambahanOpsional: initData.customRefs.TambahanOpsional || []
         };
       }
       if (prodData && Array.isArray(prodData.items)) {
         syncCartVariantsFromProducts(prodData.items);
       }
     } catch (err) {
-      // Abaikan error sementara, tetap tampilkan data lokal
+      // Gunakan data lokal
     } finally {
       sizeSyncState.loading = false;
       renderEditableItems();
+      renderAddonsSlot();
       renderSummary();
     }
   }
 
-  // Sinkronkan daftar varian ukuran untuk item yang mungkin berasal dari keranjang lama
   syncCartVariantsFromProducts(state.featuredProducts || []);
   renderEditableItems();
+  renderAddonsSlot();
   renderSummary();
 
-  var btnRefSizes = document.getElementById('chk-btn-refresh-sizes');
-  if (btnRefSizes) {
-    btnRefSizes.addEventListener('click', function () {
-      invalidateCache('init');
-      invalidateCache('products:all-checkout');
-      refreshCheckoutSizes(true);
-      showToast('Menyegarkan daftar ukuran dari Google Sheets...', '');
-    });
-  }
-
-  var needsSizes = getMasterSizes().length === 0 || state.cart.some(function (it) {
-    return !Array.isArray(it.varianUkuran) || it.varianUkuran.length === 0;
+  document.getElementById('chk-btn-refresh-sizes').addEventListener('click', function () {
+    invalidateCache('init');
+    invalidateCache('products:all-checkout');
+    refreshCheckoutOptions(true);
+    showToast('Menyegarkan ukuran, rasa, & tambahan opsional...', '');
   });
-  if (needsSizes && isApiConfigured()) {
-    refreshCheckoutSizes(getMasterSizes().length === 0);
+
+  if (isApiConfigured() && (getMasterSizes().length === 0 || getMasterAddons().length === 0)) {
+    refreshCheckoutOptions(true);
   }
 
   // Toggle Pick Up / Delivery
@@ -508,7 +671,19 @@ export function renderCheckoutPage(container, navigate) {
         metodeBayar: formState.metodeBayar,
         buktiBayarBase64: formState.buktiBayarBase64,
         catatan: catatan,
-        items: state.cart.map(function (c) { return { id: c.id, ukuran: c.ukuran || '', qty: c.qty }; })
+        items: state.cart.map(function (c) {
+          return {
+            id: c.id,
+            ukuran: c.ukuran || '',
+            rasa: c.rasa || '',
+            catatanCustom: c.catatanCustom || '',
+            fotoReferensiBase64: c.fotoRefBase64 || '',
+            qty: c.qty
+          };
+        }),
+        addons: getSelectedAddonsList().map(function (ad) {
+          return { id: ad.id, nama: ad.nama, catatan: ad.catatan || '' };
+        })
       });
 
       clearCart();

@@ -331,28 +331,30 @@ d:\Cila cakeland\
 > Zona ini adalah sumber kebenaran aktif (*Living Context*) yang selalu diperbarui saat ada revisi. Aturan lama yang diganti wajib dihapus agar tidak tumpang tindih.
 
 ## Status Arsitektur & Lingkungan Aktif
-- **Versi:** `v1.0.0` (Terimplementasi — Backend GAS Terhubung di `public/config.js`, Siap Push GitHub & Vercel)
-- **Frontend:** Modular Static PWA (`public/` — HTML5, CSS Modular, ES6 Modules, `manifest.json`, `sw.js`, logo resmi `/assets/logo.jpg`, visual editorial `/assets/hero-cake.svg`, `/assets/about-cake.svg`, `/assets/cake-placeholder.svg`), target deploy **Vercel via GitHub** via `vercel.json`.
+- **Versi:** `v1.2.0` (Custom Per Produk + Tambahan Opsional Checkout + Fitur Review Pelanggan)
+- **Frontend:** Modular Static PWA (`public/` — HTML5, CSS Modular, ES6 Modules, `manifest.json`, `manifest-admin.json`, `sw.js` cache `cila-cakeland-v16`, logo resmi `/assets/logo.jpg`, visual editorial `/assets/hero-cake.svg`, `/assets/about-cake.svg`, `/assets/cake-placeholder.svg`), target deploy **Vercel via GitHub** via `vercel.json`.
 - **Backend:** Google Apps Script (`backend/code.gs`, `backend/setup.gs`, `backend/index.html`) — komunikasi lintas-origin via `POST text/plain` & `GET`.
 - **Database & Media:** Google Sheets (7 sheet tanpa underscore) + Google Drive (`Cila Cakeland Assets`).
-- **Perangkat Target:** Responsif Keduanya (HP & PC).
+- **Perangkat Target:** Responsif Keduanya (HP & PC), dilengkapi Mobile Bottom Dock & Portal Admin Mandiri (`/admin`).
 - **Palet Warna Aktif:** Primary Pink (`#FFF5F7`, `#E05280`, `#FADCE6`), Secondary Putih (`#FFFFFF`), Accent Cokelat (`#4A1C24`, `#5C2A24`, `#7A4E48`).
 
 ## Skema Kolom Database Terkini (0-Based Index)
 - `Produk`: `0:ProductID, 1:NamaProduk, 2:Kategori, 3:Deskripsi, 4:Harga, 5:Stok, 6:TipeKetersediaan, 7:FotoURL, 8:Unggulan, 9:StatusAktif, 10:CreatedAt, 11:UpdatedAt, 12:VarianUkuranJSON`
 - `Pesanan`: `0:OrderID, 1:NoStruk, 2:TanggalWaktu, 3:NamaPelanggan, 4:NoWA, 5:MetodePengiriman, 6:ZonaID, 7:NamaZona, 8:AlamatPengiriman, 9:JadwalAmbilKirim, 10:ItemsJSON, 11:Subtotal, 12:Ongkir, 13:TotalBayar, 14:MetodeBayar, 15:StatusBayar, 16:BuktiBayarURL, 17:StatusPesanan, 18:DilayaniOleh, 19:Catatan, 20:JumlahBayar, 21:Kembalian`
-- `CustomCake`: `0:CustomID, 1:NoStruk, 2:TanggalRequest, 3:NamaPelanggan, 4:NoWA, 5:UkuranKue, 6:RasaBase, 7:IsianKrim, 8:TemaTulisan, 9:FotoReferensiURL, 10:JadwalDibutuhkan, 11:MetodePengiriman, 12:NamaZona, 13:AlamatPengiriman, 14:Ongkir, 15:EstimasiHargaDasar, 16:HargaFinalAdmin, 17:MetodeBayar, 18:StatusBayar, 19:BuktiBayarURL, 20:StatusCustom, 21:CatatanAdmin`
+  - *Catatan `ItemsJSON`:* Setiap item kue menyimpan `{ id, nama, qty, harga, subdetail, fotoReferensiUrl }` (ukuran, rasa base, tulisan/tema custom, link foto referensi Google Drive), ditambah baris item opsional `{ id, nama, qty, harga, subdetail, isAddon: true }` untuk aksesoris Checkout.
+- `CustomCake`: `0:CustomID, 1:NoStruk, 2:TanggalRequest, 3:NamaPelanggan, 4:NoWA, 5:UkuranKue, 6:RasaBase, 7:IsianKrim, 8:TemaTulisan, 9:FotoReferensiURL, 10:JadwalDibutuhkan, 11:MetodePengiriman, 12:NamaZona, 13:AlamatPengiriman, 14:Ongkir, 15:EstimasiHargaDasar, 16:HargaFinalAdmin, 17:MetodeBayar, 18:StatusBayar, 19:BuktiBayarURL, 20:StatusCustom, 21:CatatanAdmin` *(Dipertahankan non-destruktif untuk arsip & pelacakan pesanan lama `CST-...`)*
 - `ZonaOngkir`: `0:ZonaID, 1:NamaZona, 2:TarifOngkir, 3:EstimasiWaktu, 4:StatusAktif`
-- `Testimoni`: `0:TestimoniID, 1:NamaPelanggan, 2:LabelPelanggan, 3:Rating, 4:IsiUlasan, 5:StatusTampil`
+- `Testimoni`: `0:TestimoniID, 1:NamaPelanggan, 2:LabelPelanggan, 3:Rating, 4:IsiUlasan, 5:StatusTampil, 6:FotoURL, 7:TanggalReview`
 - `PengaturanToko`: `0:Kunci, 1:Nilai, 2:Keterangan`
-- `HargaCustomRef`: `0:RefID, 1:Tipe, 2:NamaPilihan, 3:HargaTambahan, 4:StatusAktif`
+- `HargaCustomRef`: `0:RefID, 1:Tipe, 2:NamaPilihan, 3:HargaTambahan, 4:StatusAktif` *(Tipe aktif untuk Checkout: `UkuranProduk`, `Rasa`, `TambahanOpsional`)*
 
 ## Logika Bisnis & Formula Hitung Aktif
-- **Penomoran Otomatis (`LockService` + `MAX + 1`):** `ORD-YYYYMMDD-XXX`, `INV-YYYYMMDD-XXX`, `CST-YYYYMMDD-XXX`, `PRD-XXX`, `ZNA-XXX`, `TST-XXX`, `REF-XXX`.
-- **Subtotal Pesanan Reguler:** $\sum (\text{HargaProdukAtauVarianUkuranDariSheet} \times \text{Qty})$.
-- **Total Bayar Pesanan Reguler:** $\text{Subtotal} + \text{OngkirZona}$ (jika `Delivery`), atau $\text{Subtotal} + 0$ (jika `Pick Up`).
-- **Estimasi Harga Dasar Custom Cake:** $\text{HargaUkuran} + \text{HargaRasa} + \text{OngkirZona}$ (diambil dinamis dari `HargaCustomRef` & `ZonaOngkir`; field `IsianKrim` tidak dipakai di form dan diisi default `'-'`).
-- **Harga Final Custom Cake:** Diisi/disesuaikan oleh Admin di kolom `HargaFinalAdmin`; jika `> 0`, struk menggunakan `HargaFinalAdmin`, selain itu merujuk `EstimasiHargaDasar`.
+- **Penomoran Otomatis (`LockService` + `MAX + 1`):** `ORD-YYYYMMDD-XXX`, `INV-YYYYMMDD-XXX`, `PRD-XXX`, `ZNA-XXX`, `TST-XXX`, `REF-XXX`.
+- **Custom Per Produk di Checkout:** Setiap produk di katalog dapat langsung di-custom di halaman Checkout (Ukuran, Rasa Base Cake, Tulisan/Tema Custom, dan Foto Referensi Custom ke Google Drive). Menu `Custom Cake` terpisah dihapus dari navigasi utama dan Sidebar Admin.
+- **Harga Satuan Item:** $\text{HargaProdukAtauUkuran} + \text{BiayaTambahanRasa}$ (seluruhnya divalidasi ulang di backend dari `Produk` & `HargaCustomRef`).
+- **Tambahan Opsional Checkout:** Pembeli dapat mencentang aksesoris opsional (`TambahanOpsional` dari `HargaCustomRef`: Lilin Custom, Cokelat, Kartu Ucapan, Pita/Kotak Kado, dll.) beserta catatan opsional; otomatis masuk ke Subtotal, Total, QRIS, dan tercetak di Struk Transaksi.
+- **Total Bayar Pesanan:** $\sum (\text{HargaSatuanItem} \times \text{Qty}) + \sum \text{HargaTambahanOpsional} + \text{OngkirZona}$.
+- **Review Pelanggan:** Publik dapat mengirim ulasan (`submitReview`: rating 1–5 bintang, nama, produk, deskripsi, foto opsional ke Google Drive) dan melihat galeri ulasan dengan filter bintang & pagination murni di backend (`getReviews`); Admin dapat memoderasi (`Aktif`/`Nonaktif`/Hapus) via Portal Admin.
 - **Stok Produk:** Dikurangi otomatis saat pesanan masuk; dikembalikan otomatis saat status pesanan berubah menjadi `Dibatalkan`.
 - **Query & Caching:** Search, filter, dan pagination berjalan di backend GAS; frontend menerapkan *In-Memory Caching* per modul + invalidasi otomatis saat mutasi.
 
@@ -370,3 +372,4 @@ d:\Cila cakeland\
 - **v1.1.1 (2026-12-22):** Penambahan fitur upload **Foto Banner Utama (Hero)** & **Foto Lingkaran Tentang Kami** langsung dari **Portal Admin → Pengaturan** (disimpan ke Google Drive & `PengaturanToko`: `HeroImageURL`, `AboutImageURL`; cache `cila-cakeland-v12`).
 - **v1.1.2 (2026-12-22):** Penambahan **Pintu Rahasia Admin (ketuk logo Cila Cakeland 5x cepat)** pada halaman utama (`public/js/app.js`) dan **PWA Mandiri Khusus Admin** (`public/manifest-admin.json`, `public/admin.html`, `public/js/admin-app.js`, tombol install di Topbar Admin, `vercel.json`; cache `cila-cakeland-v13`).
 - **v1.1.3 (2026-12-22):** Penyempurnaan upload **Foto Hero & Tentang Kami** menjadi auto-upload 1 langkah langsung ke Google Drive dengan verifikasi ketat response backend, input file tertanam penuh di dalam `<label>` untuk kompatibilitas HP/PC, dan cache `cila-cakeland-v14`.
+- **v1.2.0 (2026-12-23):** Penghapusan menu Custom Cake terpisah agar **setiap produk bisa langsung di-custom** di Checkout (Ukuran, Rasa Base, Tulisan/Tema, Foto Referensi Custom ke Drive); penambahan kartu **Tambahan Opsional Checkout** (Lilin Custom, Cokelat, Kartu Ucapan, dll. dari `HargaCustomRef` tipe `TambahanOpsional`) yang otomatis masuk Total, QRIS & Struk; penambahan **Fitur Review Pelanggan** (bintang 1–5 interaktif, deskripsi, upload foto ke Drive) pada halaman khusus `#/reviews` & Home Page dengan Safe Migration `Testimoni` (`6:FotoURL`, `7:TanggalReview`), filter bintang & pagination backend, serta pembaruan penuh Portal Admin (Dashboard Rating, Ukuran/Rasa/Tambahan Opsional, dan Moderasi Ulasan); cache `cila-cakeland-v16`.

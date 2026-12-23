@@ -96,7 +96,9 @@ var COL_TESTIMONI = {
   LABEL: 2,
   RATING: 3,
   ULASAN: 4,
-  STATUS: 5
+  STATUS: 5,
+  FOTO_URL: 6,
+  TANGGAL: 7
 };
 
 var COL_PENGATURAN = {
@@ -149,6 +151,12 @@ function handleApiRequest_(action, payload) {
         break;
       case 'getProducts':
         result = getProducts_(payload);
+        break;
+      case 'getReviews':
+        result = getReviews_(payload);
+        break;
+      case 'submitReview':
+        result = submitReview_(payload);
         break;
       case 'createOrder':
         result = createOrder_(payload);
@@ -277,11 +285,15 @@ function getStorefrontInit_() {
 
   var testiRows = getDataRows_(SHEET_NAMES.TESTIMONI);
   var testimonials = [];
-  for (var t = 0; t < testiRows.length; t++) {
-    if (String(testiRows[t][COL_TESTIMONI.STATUS]) === 'Aktif') {
-      testimonials.push(mapTestimonialRow_(testiRows[t]));
+  var ratingSum = 0;
+  for (var t = testiRows.length - 1; t >= 0; t--) {
+    if (String(testiRows[t][COL_TESTIMONI.STATUS] || '').trim() === 'Aktif') {
+      var tm = mapTestimonialRow_(testiRows[t]);
+      testimonials.push(tm);
+      ratingSum += tm.rating;
     }
   }
+  var avgRating = testimonials.length > 0 ? Math.round((ratingSum / testimonials.length) * 10) / 10 : 5;
 
   var zoneRows = getDataRows_(SHEET_NAMES.ZONA_ONGKIR);
   var zones = [];
@@ -292,7 +304,7 @@ function getStorefrontInit_() {
   }
 
   var refRows = getDataRows_(SHEET_NAMES.HARGA_CUSTOM);
-  var customRefs = { Ukuran: [], Rasa: [], Isian: [], UkuranProduk: [] };
+  var customRefs = { Ukuran: [], Rasa: [], Isian: [], UkuranProduk: [], TambahanOpsional: [] };
   for (var r = 0; r < refRows.length; r++) {
     if (String(refRows[r][COL_HARGA_CUSTOM.STATUS] || '').trim() !== 'Aktif') continue;
     var refObj = mapCustomRefRow_(refRows[r]);
@@ -306,7 +318,8 @@ function getStorefrontInit_() {
     settings: settings,
     featuredProducts: featured.slice(0, 8),
     categories: Object.keys(categorySet).sort(),
-    testimonials: testimonials,
+    testimonials: testimonials.slice(0, 12),
+    reviewSummary: { avgRating: avgRating, totalReviews: testimonials.length },
     zones: zones,
     customRefs: customRefs
   };
@@ -408,10 +421,16 @@ function createOrder_(payload) {
     throw new Error('Untuk pembayaran QRIS, wajib mengunggah bukti transfer.');
   }
 
-  // Upload bukti bayar sebelum mengunci sheet agar lock singkat
+  // Upload bukti bayar & foto referensi custom per produk sebelum mengunci sheet
   var buktiUrl = '';
   if (metodeBayar === 'QRIS' && payload.buktiBayarBase64) {
     buktiUrl = uploadImageToDrive_(payload.buktiBayarBase64, 'qris-' + noWA + '.jpg', 'QRIS');
+  }
+  var uploadedItemRefs = {};
+  for (var ur = 0; ur < reqItems.length; ur++) {
+    if (reqItems[ur] && reqItems[ur].fotoReferensiBase64) {
+      uploadedItemRefs[ur] = uploadImageToDrive_(reqItems[ur].fotoReferensiBase64, 'custom-item-' + noWA + '-' + ur + '.jpg', 'CUSTOM');
+    }
   }
 
   var lock = LockService.getScriptLock();
@@ -433,16 +452,25 @@ function createOrder_(payload) {
       prodIndexById[String(prodValues[p][COL_PRODUK.ID])] = p;
     }
 
-    // Master Daftar Ukuran & Harga khusus Produk Biasa (HargaCustomRef tipe 'UkuranProduk')
+    // Master Ukuran Produk, Rasa Base & Tambahan Opsional dari sheet HargaCustomRef
     var masterRefRows = getDataRows_(SHEET_NAMES.HARGA_CUSTOM);
     var masterSizeMap = {};
+    var masterRasaMap = {};
+    var masterAddonById = {};
+    var masterAddonByName = {};
     for (var mr = 0; mr < masterRefRows.length; mr++) {
-      if (
-        String(masterRefRows[mr][COL_HARGA_CUSTOM.STATUS] || '').trim() === 'Aktif' &&
-        String(masterRefRows[mr][COL_HARGA_CUSTOM.TIPE] || '').trim() === 'UkuranProduk'
-      ) {
-        var mName = String(masterRefRows[mr][COL_HARGA_CUSTOM.NAMA] || '').trim();
-        if (mName) masterSizeMap[mName] = Number(masterRefRows[mr][COL_HARGA_CUSTOM.HARGA]) || 0;
+      if (String(masterRefRows[mr][COL_HARGA_CUSTOM.STATUS] || '').trim() !== 'Aktif') continue;
+      var mTipe = String(masterRefRows[mr][COL_HARGA_CUSTOM.TIPE] || '').trim();
+      var mId = String(masterRefRows[mr][COL_HARGA_CUSTOM.ID] || '').trim();
+      var mName = String(masterRefRows[mr][COL_HARGA_CUSTOM.NAMA] || '').trim();
+      var mPrice = Number(masterRefRows[mr][COL_HARGA_CUSTOM.HARGA]) || 0;
+      if (!mName) continue;
+      if (mTipe === 'UkuranProduk') masterSizeMap[mName] = mPrice;
+      else if (mTipe === 'Rasa') masterRasaMap[mName] = mPrice;
+      else if (mTipe === 'TambahanOpsional') {
+        var addonObj = { id: mId, nama: mName, harga: mPrice };
+        if (mId) masterAddonById[mId] = addonObj;
+        masterAddonByName[mName] = addonObj;
       }
     }
 
@@ -453,6 +481,9 @@ function createOrder_(payload) {
       var reqItem = reqItems[i];
       var pid = String(reqItem.id || '').trim();
       var reqUkuran = String(reqItem.ukuran || '').trim();
+      var reqRasa = String(reqItem.rasa || '').trim();
+      var reqCustomNote = String(reqItem.catatanCustom || '').trim();
+      var reqRefUrl = uploadedItemRefs[i] || '';
       var qty = parseInt(reqItem.qty, 10) || 0;
       if (qty <= 0) continue;
 
@@ -491,6 +522,15 @@ function createOrder_(payload) {
         itemLabel = String(row[COL_PRODUK.NAMA]) + ' (' + reqUkuran + ')';
       }
 
+      // Tambahan biaya rasa jika pembeli memilih Rasa Base khusus
+      var rasaExtra = (reqRasa && masterRasaMap[reqRasa] !== undefined) ? masterRasaMap[reqRasa] : 0;
+      price = price + rasaExtra;
+
+      var detailParts = [];
+      if (reqRasa) detailParts.push('Rasa: ' + reqRasa);
+      if (reqCustomNote) detailParts.push('Custom: ' + reqCustomNote);
+      var subdetailStr = detailParts.join(' • ');
+
       subtotal += price * qty;
       prodValues[idx][COL_PRODUK.STOK] = currentStock - qty;
 
@@ -498,6 +538,10 @@ function createOrder_(payload) {
         id: pid,
         nama: itemLabel,
         ukuran: reqUkuran,
+        rasa: reqRasa,
+        catatanCustom: reqCustomNote,
+        subdetail: subdetailStr,
+        fotoReferensiUrl: reqRefUrl,
         qty: qty,
         harga: price
       });
@@ -505,6 +549,27 @@ function createOrder_(payload) {
 
     if (verifiedItems.length === 0) {
       throw new Error('Tidak ada item valid di keranjang.');
+    }
+
+    // Validasi & tambahkan Tambahan Opsional (Lilin Custom, Cokelat, Kartu Ucapan, dll.)
+    var reqAddons = Array.isArray(payload.addons) ? payload.addons : [];
+    for (var a = 0; a < reqAddons.length; a++) {
+      var ra = reqAddons[a];
+      if (!ra) continue;
+      var aId = String(ra.id || '').trim();
+      var aName = String(ra.nama || '').trim();
+      var aNote = String(ra.catatan || '').trim();
+      var matchedAddon = (aId && masterAddonById[aId]) ? masterAddonById[aId] : (aName ? masterAddonByName[aName] : null);
+      if (!matchedAddon) continue;
+      subtotal += matchedAddon.harga;
+      verifiedItems.push({
+        id: matchedAddon.id || 'ADDON',
+        nama: 'Tambahan: ' + matchedAddon.nama,
+        isAddon: true,
+        subdetail: aNote,
+        qty: 1,
+        harga: matchedAddon.harga
+      });
     }
 
     // Hitung ongkir resmi dari sheet ZonaOngkir
@@ -670,6 +735,89 @@ function createCustomOrder_(payload) {
 
     customSheet.appendRow(newRow);
     return mapCustomRow_(newRow);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Ambil Daftar Ulasan Pelanggan dengan filter rating & pagination murni di backend.
+ */
+function getReviews_(params) {
+  var ratingFilter = parseInt(params.rating, 10) || 0;
+  var page = Math.max(1, parseInt(params.page, 10) || 1);
+  var limit = Math.min(30, Math.max(1, parseInt(params.limit, 10) || 8));
+
+  var rows = getDataRows_(SHEET_NAMES.TESTIMONI);
+  var allActive = [];
+  var filtered = [];
+  var ratingSum = 0;
+
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (String(rows[i][COL_TESTIMONI.STATUS] || '').trim() !== 'Aktif') continue;
+    var rev = mapTestimonialRow_(rows[i]);
+    allActive.push(rev);
+    ratingSum += rev.rating;
+    if (ratingFilter > 0 && rev.rating !== ratingFilter) continue;
+    filtered.push(rev);
+  }
+
+  var total = filtered.length;
+  var totalPages = Math.max(1, Math.ceil(total / limit));
+  if (page > totalPages) page = totalPages;
+  var start = (page - 1) * limit;
+  var avgRating = allActive.length > 0 ? Math.round((ratingSum / allActive.length) * 10) / 10 : 5;
+
+  return {
+    items: filtered.slice(start, start + limit),
+    total: total,
+    totalAll: allActive.length,
+    avgRating: avgRating,
+    page: page,
+    limit: limit,
+    totalPages: totalPages
+  };
+}
+
+/**
+ * Pelanggan mengirim Review baru (bintang 1-5, deskripsi, foto opsional ke Google Drive).
+ */
+function submitReview_(payload) {
+  var nama = String(payload.namaPelanggan || '').trim();
+  var label = String(payload.namaProduk || payload.label || 'Pembeli Cila Cakeland').trim();
+  var rating = Math.min(5, Math.max(1, parseInt(payload.rating, 10) || 5));
+  var ulasan = String(payload.isiUlasan || '').trim();
+
+  if (!nama) throw new Error('Nama Anda wajib diisi.');
+  if (!ulasan || ulasan.length < 4) throw new Error('Deskripsi ulasan minimal 4 karakter.');
+
+  var fotoUrl = '';
+  if (payload.fotoBase64) {
+    fotoUrl = uploadImageToDrive_(payload.fotoBase64, 'review-' + Date.now() + '.jpg', 'REVIEW');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.TESTIMONI);
+    if (sheet.getLastColumn() < 8) {
+      if (sheet.getLastColumn() < 7) sheet.getRange(1, 7).setValue('FotoURL');
+      sheet.getRange(1, 8).setValue('TanggalReview');
+      styleHeaderRow_(sheet, 8);
+    }
+    var newId = generateSequentialId_(sheet, COL_TESTIMONI.ID, 'TST', '');
+    var newRow = [
+      newId,
+      sanitizeCell_(nama),
+      sanitizeCell_(label),
+      rating,
+      sanitizeCell_(ulasan),
+      'Aktif',
+      fotoUrl,
+      nowFormatted_()
+    ];
+    sheet.appendRow(newRow);
+    return mapTestimonialRow_(newRow);
   } finally {
     lock.releaseLock();
   }
@@ -994,6 +1142,17 @@ function adminGetDashboard_() {
     return { id: lp.id, nama: lp.nama, stok: lp.stok, kategori: lp.kategori, fotoUrl: lp.fotoUrl };
   });
 
+  var testiRowsDash = getDataRows_(SHEET_NAMES.TESTIMONI);
+  var revCount = 0;
+  var revSum = 0;
+  for (var tr = 0; tr < testiRowsDash.length; tr++) {
+    if (String(testiRowsDash[tr][COL_TESTIMONI.STATUS] || '').trim() === 'Aktif') {
+      revCount++;
+      revSum += Number(testiRowsDash[tr][COL_TESTIMONI.RATING]) || 5;
+    }
+  }
+  var avgRatingDash = revCount > 0 ? Math.round((revSum / revCount) * 10) / 10 : 5;
+
   return {
     totalOmzetLunas: totalOmzet,
     pesananAktif: pesananAktif,
@@ -1001,6 +1160,8 @@ function adminGetDashboard_() {
     customBaru: customBaru,
     produkAktif: produkAktif,
     pelangganUnik: Object.keys(customerSet).length,
+    avgRating: avgRatingDash,
+    totalReviews: revCount,
     butuhVerifikasiQris: butuhVerifikasiQris,
     totalPesananReguler: orderRows.length,
     totalCustomCake: customRows.length,
@@ -1421,18 +1582,29 @@ function adminSaveTestimonial_(payload) {
   var rating = Math.min(5, Math.max(1, parseInt(payload.rating, 10) || 5));
   var ulasan = String(payload.ulasan || '').trim();
   var status = String(payload.status || 'Aktif').trim();
+  var fotoUrl = String(payload.fotoUrl || '').trim();
 
   if (!nama || !ulasan) throw new Error('Nama pelanggan dan isi ulasan wajib diisi.');
+  if (payload.fotoBase64) {
+    fotoUrl = uploadImageToDrive_(payload.fotoBase64, 'review-admin-' + Date.now() + '.jpg', 'REVIEW');
+  }
 
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.TESTIMONI);
+    if (sheet.getLastColumn() < 8) {
+      if (sheet.getLastColumn() < 7) sheet.getRange(1, 7).setValue('FotoURL');
+      sheet.getRange(1, 8).setValue('TanggalReview');
+      styleHeaderRow_(sheet, 8);
+    }
     if (id) {
       var rows = getDataRows_(SHEET_NAMES.TESTIMONI);
       for (var i = 0; i < rows.length; i++) {
         if (String(rows[i][COL_TESTIMONI.ID]) === id) {
-          var upd = [id, sanitizeCell_(nama), sanitizeCell_(label), rating, sanitizeCell_(ulasan), status];
+          var existingFoto = fotoUrl || String(rows[i][COL_TESTIMONI.FOTO_URL] || '');
+          var existingTgl = String(rows[i][COL_TESTIMONI.TANGGAL] || nowFormatted_());
+          var upd = [id, sanitizeCell_(nama), sanitizeCell_(label), rating, sanitizeCell_(ulasan), status, existingFoto, existingTgl];
           sheet.getRange(i + 2, 1, 1, upd.length).setValues([upd]);
           return mapTestimonialRow_(upd);
         }
@@ -1440,7 +1612,7 @@ function adminSaveTestimonial_(payload) {
       throw new Error('Testimoni tidak ditemukan.');
     } else {
       var newId = generateSequentialId_(sheet, COL_TESTIMONI.ID, 'TST', '');
-      var newRow = [newId, sanitizeCell_(nama), sanitizeCell_(label), rating, sanitizeCell_(ulasan), status];
+      var newRow = [newId, sanitizeCell_(nama), sanitizeCell_(label), rating, sanitizeCell_(ulasan), status, fotoUrl, nowFormatted_()];
       sheet.appendRow(newRow);
       return mapTestimonialRow_(newRow);
     }
@@ -1802,7 +1974,9 @@ function mapTestimonialRow_(row) {
     label: String(row[COL_TESTIMONI.LABEL] || 'Pelanggan'),
     rating: Number(row[COL_TESTIMONI.RATING]) || 5,
     ulasan: String(row[COL_TESTIMONI.ULASAN] || ''),
-    status: String(row[COL_TESTIMONI.STATUS] || 'Aktif')
+    status: String(row[COL_TESTIMONI.STATUS] || 'Aktif'),
+    fotoUrl: String(row[COL_TESTIMONI.FOTO_URL] || ''),
+    tanggal: String(row[COL_TESTIMONI.TANGGAL] || '')
   };
 }
 

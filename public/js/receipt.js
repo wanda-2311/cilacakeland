@@ -184,6 +184,7 @@ export function openReceiptModal(order, options) {
     for (var j = 0; j < r.items.length; j++) {
       var item = r.items[j];
       lines.push(item.nama);
+      if (item.subdetail) lines.push('  (' + item.subdetail + ')');
       lines.push(item.qty + ' x ' + formatRupiah(item.harga) + ' = ' + formatRupiah(item.qty * item.harga));
     }
     lines.push('--------------------------------');
